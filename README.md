@@ -1,7 +1,5 @@
 # GhostFill
 
-[![CI](https://github.com/Xshya19/ghostfill-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshya19/ghostfill-extension/actions/workflows/ci.yml)
-[![Security](https://github.com/Xshya19/ghostfill-extension/actions/workflows/security.yml/badge.svg)](https://github.com/Xshya19/ghostfill-extension/actions/workflows/security.yml)
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)
 ![Rust + Wasm](https://img.shields.io/badge/Core-Rust%20%2F%20Wasm%20SIMD128-DEA584?logo=rust&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)

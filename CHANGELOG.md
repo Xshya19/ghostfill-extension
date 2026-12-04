@@ -2,7 +2,7 @@
 
 All notable changes are documented here.
 
-## [Unreleased]
+## 1.2.1 — 2026-12-04
 
 - **MV3 Security & Trust Boundaries**:
   - Added `'wasm-unsafe-eval'` to extension CSP (`manifest.json`, `manifest.full-overrides.json`) for MV3 Wasm execution and enforced SSRF private/loopback/link-local host blocks in `src/utils/customEndpoint.ts`.
