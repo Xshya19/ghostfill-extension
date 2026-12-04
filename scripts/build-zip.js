@@ -7,7 +7,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const archiver = require('archiver');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -166,28 +165,36 @@ if (fs.existsSync(checksumFilePath)) {
   fs.unlinkSync(checksumFilePath);
 }
 
-const output = fs.createWriteStream(zipFilePath);
-const archive = archiver('zip', { zlib: { level: 9 } });
+async function createZip() {
+  const { ZipArchive } = await import('archiver');
+  console.log(`Creating ${zipFileName}...`);
 
-output.on('close', () => {
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(zipFilePath)).digest('hex');
-  fs.writeFileSync(checksumFilePath, `${hash} *${zipFileName}\n`, 'utf8');
-  const sizeKB = (archive.pointer() / 1024).toFixed(2);
-  console.log(`Created ${zipFileName} (${sizeKB} KB)`);
-  console.log(`Created ${path.basename(checksumFilePath)}`);
-});
+  await new Promise((resolve, reject) => {
+    const output = fs.createWriteStream(zipFilePath);
+    const archive = new ZipArchive({ zlib: { level: 9 } });
 
-archive.on('error', (error) => {
+    output.on('close', () => {
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(zipFilePath)).digest('hex');
+      fs.writeFileSync(checksumFilePath, `${hash} *${zipFileName}\n`, 'utf8');
+      const sizeKB = (archive.pointer() / 1024).toFixed(2);
+      console.log(`Created ${zipFileName} (${sizeKB} KB)`);
+      console.log(`Created ${path.basename(checksumFilePath)}`);
+      resolve();
+    });
+
+    output.on('error', reject);
+    archive.on('error', reject);
+    archive.on('warning', (warning) => {
+      console.warn('ZIP warning:', warning);
+    });
+
+    archive.pipe(output);
+    archive.directory(DIST_DIR, false);
+    archive.finalize().catch(reject);
+  });
+}
+
+createZip().catch((error) => {
   console.error('Error creating ZIP:', error);
   process.exit(1);
 });
-
-archive.on('warning', (warning) => {
-  console.warn('ZIP warning:', warning);
-});
-
-archive.pipe(output);
-archive.directory(DIST_DIR, false);
-archive.finalize();
-
-console.log(`Creating ${zipFileName}...`);

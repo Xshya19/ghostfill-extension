@@ -2,6 +2,13 @@
 
 All notable changes are documented here.
 
+## 1.2.2 — 2026-12-04
+
+- **Dependency Security & Build Tooling**:
+  - Updated transitive and development dependencies (`archiver` `^8.0.0`, `rimraf` `^6.1.4`, `vitest` `^4.1.12`, `@vitest/coverage-v8` `^4.1.12`, `@vitest/ui` `^4.1.12`, `@typescript-eslint/parser` `^8.74.0`, `@typescript-eslint/eslint-plugin` `^8.74.0`) and npm `overrides` (`cross-spawn` `^7.1.2`, `fast-uri` `^3.1.9`, `source-map-js` `^1.3.0`, `serialize-javascript` `^7.1.4`, `terser` `^5.51.4`, `undici` `^7.30.5`, `vite` `^8.4.1`, `brace-expansion` `^5.0.8`, `readdir-glob.minimatch` `^11.0.10`), bringing `npm audit` and `npm run audit:prod` to 0 vulnerabilities across all 631 audited packages.
+  - Updated `scripts/build-zip.js` and `scripts/check-extension-update.cjs` to load `ZipArchive` via `await import('archiver')` for `archiver@^8.0.0`.
+  - Formatted `manifest.json` cleanly to pass `format:check` across CI and release workflows.
+
 ## 1.2.1 — 2026-12-04
 
 - **MV3 Security & Trust Boundaries**:
