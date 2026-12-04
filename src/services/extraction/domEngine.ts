@@ -8,6 +8,8 @@
 //  which is fundamentally broken for nested structures.
 // ═══════════════════════════════════════════════════════════════════════
 
+import { stripInvisibleSmugglingChars } from '../../utils/sanitization.core';
+
 export type DOMNodeType = 'element' | 'text';
 
 export interface DOMNode {
@@ -61,8 +63,7 @@ export function normalizeForExtraction(input: unknown): string {
               ? String((input as Record<string, unknown>).body)
               : JSON.stringify(input)
         : String(input);
-  return str
-    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')
+  return stripInvisibleSmugglingChars(str)
     .replace(/[\u00A0\u2007\u202F]/g, ' ')
     .normalize('NFKC')
     .replace(/[\u2018\u2019\u201A]/g, "'")
@@ -82,6 +83,11 @@ const ENTITY_MAP: Record<string, string> = {
   hellip: '…',
   mdash: '—',
   ndash: '–',
+  zwnj: '',
+  zwj: '',
+  shy: '',
+  lrm: '',
+  rlm: '',
 };
 
 function decodeEntitiesLocal(text: string): string {
@@ -89,7 +95,9 @@ function decodeEntitiesLocal(text: string): string {
     if (ent[0] === '#') {
       const code =
         ent[1]?.toLowerCase() === 'x' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : m;
     }
     return ENTITY_MAP[ent.toLowerCase()] ?? m;
   });
@@ -98,7 +106,8 @@ function decodeEntitiesLocal(text: string): string {
 
 function parseStyleAttr(styleStr: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const decl of styleStr.split(';')) {
+  const cleaned = stripInvisibleSmugglingChars(styleStr).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const decl of cleaned.split(';')) {
     const idx = decl.indexOf(':');
     if (idx === -1) {
       continue;
@@ -106,6 +115,7 @@ function parseStyleAttr(styleStr: string): Record<string, string> {
     const prop = decl.slice(0, idx).trim().toLowerCase();
     const val = decl
       .slice(idx + 1)
+      .replace(/!\s*important\s*$/i, '')
       .trim()
       .toLowerCase();
     if (prop && val) {

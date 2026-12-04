@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { IconSystem, menuIcon, type ButtonMode, type MenuIconName } from '../src/shared/icons';
-import { generateHostTokens } from '../src/shared/theme';
+import { generateHostThemeStyles, generateHostTokens } from '../src/shared/theme';
 
 const readSource = (relativePath: string): string =>
   readFileSync(resolve(process.cwd(), relativePath), 'utf8');
@@ -42,6 +42,7 @@ describe('GhostFill visual contract', () => {
       const icon = menuIcon(name);
       expect(icon).toContain('class="gf-menu-symbol"');
       expect(icon).toContain('class="gf-menu-symbol__plate"');
+      expect(icon).not.toContain('M5.2 17.9 17.9 5.2');
       expect(icon).not.toContain('#FFFDF6');
       expect(icon).not.toContain('#181818');
     }
@@ -148,12 +149,27 @@ describe('GhostFill visual contract', () => {
     expect(css).not.toContain('#0a9d72');
   });
 
-  it('exports the same geometry tokens into shadow-dom content UI', () => {
+  it('exports the same geometry and liquid-glass tokens into shadow-dom content UI', () => {
     const hostTokens = generateHostTokens();
+    const hostTheme = generateHostThemeStyles();
 
     expect(hostTokens).toContain('--gf-panel-radius: 16px;');
     expect(hostTokens).toContain('--gf-control-radius: 10px;');
     expect(hostTokens).toContain('--gf-control-h: 44px;');
+    expect(hostTokens).toContain('--gf-glass-elevated-shadow:');
+    expect(hostTokens).toContain('--gf-glass-control-hover:');
+    expect(hostTokens).toContain('--gf-glass-control-shadow:');
+    expect(hostTokens).toContain('--gf-glass-accent:');
+    expect(hostTheme).toContain('--gf-glass-control-hover:');
+    expect(hostTheme).toContain('--gf-glass-control-shadow:');
+    expect(hostTheme).toContain('--gf-glass-accent:');
+  });
+
+  it('uses unified stroke SVGs in GhostLabel without legacy rainbow linear gradients', () => {
+    const ghostLabel = readSource('src/content/ui/GhostLabel.ts');
+
+    expect(ghostLabel).toContain('stroke-width="1.8"');
+    expect(ghostLabel).not.toContain('linearGradient');
   });
 
   it('keeps interactive semantics unique across options and inbox surfaces', () => {

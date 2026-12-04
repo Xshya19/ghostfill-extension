@@ -1,4 +1,10 @@
-import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m as motion,
+} from 'framer-motion';
 import { ChevronLeft } from 'lucide-react';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { IS_GMAIL_ENABLED, isTemporaryMailAccount } from '../../config/buildProfile';
@@ -7,7 +13,7 @@ import { EmailAccount } from '../../types';
 import { createLogger } from '../../utils/logger';
 import { safeSendMessage } from '../../utils/messaging';
 import { t } from '../i18n';
-import { viewFade, Toast } from '../ui';
+import { viewFade, Toast, type ToastTone } from '../ui';
 import AliasPanel from './components/AliasPanel';
 import EmailGenerator from './components/EmailGenerator';
 import Hub from './components/Hub';
@@ -46,6 +52,23 @@ const OfflineBanner: React.FC<{ online: boolean }> = ({ online }) => {
   );
 };
 
+function inferToastTone(message: string | null): ToastTone {
+  if (!message) {
+    return 'info';
+  }
+  const lower = message.toLowerCase();
+  if (/(failed|error|unable|invalid|expired|denied)/.test(lower)) {
+    return 'danger';
+  }
+  if (/(offline|reconnect|wait|slow|limit|cooldown|unavailable)/.test(lower)) {
+    return 'warning';
+  }
+  if (/(copied|generated|saved|connected|opened|refreshed|cleared|updated)/.test(lower)) {
+    return 'success';
+  }
+  return 'info';
+}
+
 const App: React.FC = () => {
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
@@ -77,6 +100,7 @@ const App: React.FC = () => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [toastRevision, setToastRevision] = useState(0);
+  const [toastTone, setToastTone] = useState<ToastTone | undefined>(undefined);
   const [aliasInitialTab, setAliasInitialTab] = useState<AliasPanelTab>('generator');
   const helpTriggerRef = useRef<HTMLElement | null>(null);
   const previousRouteRef = useRef({ view, isFirstTime });
@@ -94,8 +118,9 @@ const App: React.FC = () => {
     return () => clearTimeout(focusTimer);
   }, [view, isFirstTime]);
 
-  // Track toast timeout to prevent race conditions
+  // Track toast timeout + pause state to prevent premature dismissal while hovered
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastDurationRef = useRef<number>(3600);
 
   // Cleanup toast timeout on unmount
   useEffect(() => {
@@ -106,19 +131,48 @@ const App: React.FC = () => {
     };
   }, []);
 
-  const showToast = useCallback(
-    (message: string) => {
+  const scheduleToastDismiss = useCallback(
+    (duration: number) => {
       if (toastTimeoutRef.current) {
         clearTimeout(toastTimeoutRef.current);
       }
-      setToast(message);
-      setToastRevision((revision) => revision + 1);
-      toastTimeoutRef.current = setTimeout(
-        () => setToast(null),
-        Math.min(8000, Math.max(3000, message.length * 60))
-      );
+      toastTimeoutRef.current = setTimeout(() => setToast(null), duration);
     },
     [setToast]
+  );
+
+  const dismissToast = useCallback(() => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setToast(null);
+    setToastTone(undefined);
+  }, [setToast]);
+
+  const handleToastPause = useCallback(
+    (paused: boolean) => {
+      if (paused) {
+        if (toastTimeoutRef.current) {
+          clearTimeout(toastTimeoutRef.current);
+          toastTimeoutRef.current = null;
+        }
+      } else if (toast) {
+        scheduleToastDismiss(toastDurationRef.current);
+      }
+    },
+    [toast, scheduleToastDismiss]
+  );
+
+  const showToast = useCallback(
+    (message: string, tone?: ToastTone) => {
+      const duration = Math.min(8000, Math.max(3000, message.length * 60));
+      toastDurationRef.current = duration;
+      setToastTone(tone);
+      setToast(message);
+      setToastRevision((revision) => revision + 1);
+      scheduleToastDismiss(duration);
+    },
+    [setToast, scheduleToastDismiss]
   );
 
   useEffect(() => {
@@ -516,7 +570,13 @@ const App: React.FC = () => {
       <a href="#main-content" className="skip-link">
         {t('skipToMainContent')}
       </a>
-      <Toast message={toast} revision={toastRevision} />
+      <Toast
+        message={toast}
+        revision={toastRevision}
+        tone={toastTone ?? inferToastTone(toast)}
+        onDismiss={dismissToast}
+        onPauseChange={handleToastPause}
+      />
       <main className="main-content-area" id="main-content" tabIndex={-1}>
         <AnimatePresence mode="wait" initial={false}>
           {!isInitialized ? (
@@ -623,9 +683,11 @@ const App: React.FC = () => {
 
 const AppWithErrorBoundary: React.FC = () => (
   <ErrorBoundary>
-    <MotionConfig reducedMotion="user">
-      <App />
-    </MotionConfig>
+    <LazyMotion features={domAnimation}>
+      <MotionConfig reducedMotion="user">
+        <App />
+      </MotionConfig>
+    </LazyMotion>
   </ErrorBoundary>
 );
 

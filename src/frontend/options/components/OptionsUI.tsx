@@ -1,4 +1,4 @@
-import { Settings, Mail, Lock, Zap, Shield, Brain, Info } from 'lucide-react';
+import { Settings, Mail, Lock, Zap, Shield, Brain, Info, Check, ChevronDown } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { t } from '../../i18n';
@@ -75,6 +75,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
     return () => query.removeEventListener('change', update);
   }, []);
 
+  useEffect(() => {
+    if (!compact) {
+      return;
+    }
+    document
+      .getElementById(`tab-${activeTab}`)
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab, compact]);
+
   return (
     <nav className="settings-sidebar liquid-glass" aria-label={t('settingsNavAriaLabel')}>
       <div
@@ -84,16 +93,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
         aria-orientation={compact ? 'horizontal' : 'vertical'}
       >
         {TAB_GROUPS.map((group, groupIdx) => (
-          <div
-            key={group.titleKey}
-            className="sidebar-group"
-            role="group"
-            aria-labelledby={`settings-nav-group-${groupIdx}`}
-          >
-            <div id={`settings-nav-group-${groupIdx}`} className="sidebar-nav-section-label">
+          <div key={group.titleKey} className="sidebar-group" role="none">
+            <div className="sidebar-nav-section-label" aria-hidden="true">
               {t(group.titleKey)}
             </div>
-            <div className="sidebar-nav">
+            <div className="sidebar-nav" role="none">
               {group.items.map((tab) => {
                 const globalIndex = ALL_TABS.findIndex((item) => item.id === tab.id);
                 const isActive = activeTab === tab.id;
@@ -143,7 +147,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
                 );
               })}
             </div>
-            {groupIdx < TAB_GROUPS.length - 1 && <div className="sidebar-nav-divider" />}
+            {groupIdx < TAB_GROUPS.length - 1 && (
+              <div className="sidebar-nav-divider" role="none" />
+            )}
           </div>
         ))}
       </div>
@@ -459,7 +465,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         onKeyDown={onTriggerKeyDown}
       >
         <span className="gf-custom-select-value">{selectedLabel}</span>
-        <span className="gf-custom-select-chevron" aria-hidden="true" />
+        <ChevronDown
+          size={15}
+          strokeWidth={2}
+          className="gf-custom-select-chevron"
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
@@ -501,7 +512,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 <span className="gf-custom-select-option-label">{option.label}</span>
                 {isSelected && (
                   <span className="gf-custom-select-check" aria-hidden="true">
-                    ✓
+                    <Check size={14} strokeWidth={2.5} aria-hidden="true" />
                   </span>
                 )}
               </li>

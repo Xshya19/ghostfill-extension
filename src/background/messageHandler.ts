@@ -57,6 +57,7 @@ import { getSenderDomain } from '../utils/emailIdentity';
 import { createLogger, diag, logger } from '../utils/logger';
 import { safeSendTabMessage } from '../utils/messaging';
 import { validateMessage } from '../utils/validation';
+import { sameVerificationSite } from '../utils/verificationSite';
 import { isActivationTab, onContentScriptReady } from './activationRegistry';
 import { updateOTPMenuItem } from './contextMenu';
 import { exportFunnelReport, getDeliveryFunnel } from './deliveryFunnel';
@@ -86,11 +87,16 @@ import {
   type EmailContext,
 } from './pollingManager';
 import { getBootState } from './serviceWorker';
+import {
+  getGmailInboxFetchSeq,
+  invalidateGmailInboxFetches,
+  nextGmailInboxFetchSeq,
+  resetVerificationSession,
+} from './sessionReset';
 import { maybeBindSignupOrigin, senderTabUrl } from './signupOriginBinder';
 import { sseManager } from './sseManager';
 
 const log = createLogger('MessageHandler');
-let gmailInboxFetchSeq = 0;
 let accountDataGeneration = 0;
 let clearingData = false;
 const pendingGmailWrites = new Set<Promise<unknown>>();
@@ -135,9 +141,29 @@ const REAL_MAIL_ACTIONS = new Set<ExtensionMessage['action']>([
   'MICROSOFT_SEARCH_INBOX',
 ]);
 
-function invalidateGmailInboxFetches(): void {
-  gmailInboxFetchSeq += 1;
-}
+/**
+ * Privileged UI and account-management actions that must only be accepted
+ * from trusted extension UI/background contexts (never content scripts).
+ */
+const PRIVILEGED_UI_ACTIONS = new Set<ExtensionMessage['action']>([
+  'CLEAR_DATA',
+  'UPDATE_SETTINGS',
+  'GET_PASSWORD_HISTORY',
+  'SAVE_PASSWORD',
+  'DELETE_PASSWORD',
+  'GET_DIAGNOSTIC_REPORT',
+  'READ_EMAIL',
+  'GET_EMAIL_HISTORY',
+  'CHECK_INBOX',
+  'EXTRACT_OTP',
+  'ACTIVATE_LINK',
+  ...REAL_MAIL_ACTIONS,
+]);
+
+const SUBFRAME_ORIGIN_CHECKED_ACTIONS = new Set<ExtensionMessage['action']>([
+  'GET_LAST_OTP',
+  'MARK_OTP_USED',
+]);
 
 const HANDLED_MESSAGE_ACTIONS = [
   'GET_CURRENT_EMAIL',
@@ -535,6 +561,98 @@ function isInternalTransportMessage(message: unknown): boolean {
   return typeof type === 'string' && INTERNAL_TRANSPORT_TYPES.has(type);
 }
 
+/**
+ * True only when the message comes from a trusted extension UI/background
+ * context (same runtime ID, no content-script tab, and extension-origin URL
+ * when `sender.url` is provided).
+ */
+export function isTrustedExtensionUiSender(sender: chrome.runtime.MessageSender): boolean {
+  const runtimeId = chrome?.runtime?.id;
+  if (!sender || typeof runtimeId !== 'string' || !runtimeId || sender.id !== runtimeId) {
+    return false;
+  }
+  if (sender.tab) {
+    return false;
+  }
+  if (sender.url !== undefined) {
+    const runtimeBase =
+      typeof chrome.runtime?.getURL === 'function' ? chrome.runtime.getURL('') : '';
+    const extensionBase = `chrome-extension://${runtimeId}/`;
+    const matchesRuntimeBase =
+      runtimeBase.includes('://') &&
+      runtimeBase.endsWith('/') &&
+      sender.url.startsWith(runtimeBase);
+    const matchesExtensionBase = sender.url.startsWith(extensionBase);
+    if (!matchesRuntimeBase && !matchesExtensionBase) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseHttpUrl(rawUrl: unknown): URL | null {
+  if (typeof rawUrl !== 'string' || !rawUrl) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when a message originates from a non-top subframe (`frameId > 0`)
+ * whose HTTP(S) origin does not share the parent tab's verification site.
+ */
+function isCrossOriginSubframeSender(sender: chrome.runtime.MessageSender): boolean {
+  if (typeof sender.frameId !== 'number' || sender.frameId <= 0) {
+    return false;
+  }
+  const tabUrl = parseHttpUrl(sender.tab?.url);
+  const frameUrl = parseHttpUrl(sender.url);
+  if (!tabUrl || !frameUrl) {
+    return false;
+  }
+  return !sameVerificationSite(tabUrl.hostname, frameUrl.hostname);
+}
+
+/**
+ * Enforce sender privilege and subframe origin boundaries before routing.
+ */
+function checkSenderAuthorization(
+  action: string,
+  sender: chrome.runtime.MessageSender
+): ExtensionResponse | null {
+  if (
+    PRIVILEGED_UI_ACTIONS.has(action as ExtensionMessage['action']) &&
+    !isTrustedExtensionUiSender(sender)
+  ) {
+    log.warn('Blocked privileged action from untrusted sender context', {
+      action,
+      tabId: sender.tab?.id,
+      url: sender.url,
+    });
+    return { success: false, error: 'Unauthorized sender context' };
+  }
+
+  if (
+    SUBFRAME_ORIGIN_CHECKED_ACTIONS.has(action as ExtensionMessage['action']) &&
+    isCrossOriginSubframeSender(sender)
+  ) {
+    log.warn('Blocked cross-origin subframe OTP access', {
+      action,
+      tabUrl: sender.tab?.url,
+      frameUrl: sender.url,
+      frameId: sender.frameId,
+    });
+    return { success: false, error: 'Cross-origin subframe denied' };
+  }
+
+  return null;
+}
+
 export function setupMessageHandler(): void {
   // CRITICAL FIX: Prevent double registration which causes multiple response bugs
   if (hasRegistered) {
@@ -549,7 +667,7 @@ export function setupMessageHandler(): void {
       sendResponse: (response: ExtensionResponse) => void
     ): boolean => {
       // P0.5: Origin validation - ensure messages only come from extension components
-      if (sender.id !== chrome.runtime.id) {
+      if (!chrome.runtime?.id || sender.id !== chrome.runtime.id) {
         log.warn('Blocked message from unauthorized origin', { id: sender.id, url: sender.url });
         sendResponse({ success: false, error: 'Unauthorized origin' });
         return false;
@@ -558,6 +676,20 @@ export function setupMessageHandler(): void {
       // Internal transport traffic is handled by its own listeners.
       if (isInternalTransportMessage(message)) {
         return false;
+      }
+
+      const rawAction =
+        typeof message === 'object' &&
+        message !== null &&
+        typeof (message as { action?: unknown }).action === 'string'
+          ? (message as { action: string }).action
+          : '';
+      if (rawAction) {
+        const authRejection = checkSenderAuthorization(rawAction, sender);
+        if (authRejection) {
+          sendResponse(authRejection);
+          return false;
+        }
       }
 
       if (isMessageDuplicate(message)) {
@@ -623,6 +755,11 @@ async function handleMessage(
   sender: chrome.runtime.MessageSender
 ): Promise<ExtensionResponse> {
   log.debug('Incoming message', { action: message.action, origin: sender.url });
+  const authRejection = checkSenderAuthorization(message.action, sender);
+  if (authRejection) {
+    return authRejection;
+  }
+
   if (clearingData) {
     return { success: false, error: 'Data clearing is in progress. Please try again.' };
   }
@@ -645,37 +782,9 @@ async function handleMessage(
       log.info('🔄 Email change requested — performing full session reset');
       suppressNextEmailTypeTransition('disposable');
 
-      // 1. Clear stale OTP so old codes can't fire on the new email session
-      await otpService.clearLastOTP();
+      await resetVerificationSession(resetEmailSession);
 
-      // 2. Reset pending work; processed history is already scoped to each account
-      //    Also clears otpWaitingTabs + circuit breaker (see resetEmailSession)
-      await resetEmailSession();
-
-      // 3. Clear notification dedup cache (separate module-level map)
-      resetNotificationSession();
-
-      // 4. Clear linkService activation history/queue so old links don't replay
-      linkService.clearHistory();
-
-      // 5. Clear inbox in storage so popup shows empty state immediately
-      await storageService.set('inbox', []);
-      invalidateGmailInboxFetches();
-      await storageService.set('gmailInbox', []);
-      await storageService.set('gmailSyncState', {});
-
-      // 6. Broadcast RESET_STATE to all content scripts so FAB badges clear
-      chrome.tabs.query({}, (tabs) => {
-        for (const tab of tabs) {
-          if (tab.id) {
-            chrome.tabs.sendMessage(tab.id, { action: 'RESET_STATE' }).catch(() => {
-              // Ignore — tab may not have content script (about:, chrome:, etc.)
-            });
-          }
-        }
-      });
-
-      // 6. Finally generate the new email address
+      // Finally generate the new email address
       // Refresh identity so username, names, and email prefix are all new
       const identity = await identityService.refreshIdentity();
 
@@ -754,35 +863,7 @@ async function handleMessage(
 
       log.info('🔄 Gmail alias change requested — performing full session reset');
 
-      // 1. Clear stale OTP so old codes can't fire on the new email session
-      await otpService.clearLastOTP();
-
-      // 2. Reset pending work; processed history is already scoped to each account
-      //    Also clears otpWaitingTabs + circuit breaker (see resetEmailSession)
-      await resetEmailSession();
-
-      // 3. Clear notification dedup cache (separate module-level map)
-      resetNotificationSession();
-
-      // 4. Clear linkService activation history/queue so old links don't replay
-      linkService.clearHistory();
-
-      // 5. Clear inbox in storage so popup shows empty state immediately
-      await storageService.set('inbox', []);
-      invalidateGmailInboxFetches();
-      await storageService.set('gmailInbox', []);
-      await storageService.set('gmailSyncState', {});
-
-      // 6. Broadcast RESET_STATE to all content scripts so FAB badges clear
-      chrome.tabs.query({}, (tabs) => {
-        for (const tab of tabs) {
-          if (tab.id) {
-            chrome.tabs.sendMessage(tab.id, { action: 'RESET_STATE' }).catch(() => {
-              // Ignore — tab may not have content script (about:, chrome:, etc.)
-            });
-          }
-        }
-      });
+      await resetVerificationSession(resetEmailSession);
 
       const aliasEmail = getRandomizedGmailAlias(baseEmail, domain);
       const aliasSession = await rememberGmailAliasSession(aliasEmail, baseEmail, domain);
@@ -886,7 +967,7 @@ async function handleMessage(
 
     case 'GET_EMAIL_HISTORY': {
       const history = await emailService.getHistory();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
       return { success: true, history: history as any };
     }
 
@@ -1743,7 +1824,7 @@ async function handleMessage(
     case 'GMAIL_FETCH_INBOX': {
       const inboxPayload = message.action === 'GMAIL_FETCH_INBOX' ? message.payload : undefined;
       const maxResults = inboxPayload?.maxResults ?? 5;
-      const inboxRequestSeq = ++gmailInboxFetchSeq;
+      const inboxRequestSeq = nextGmailInboxFetchSeq();
       try {
         let messages: GmailMessage[] = [];
         let syncSource: 'cache' | 'full' | 'history' = 'cache';
@@ -1791,7 +1872,7 @@ async function handleMessage(
         syncCached = syncResult.cached;
         messages = filterGmailMessagesForAliasSession(syncResult.messages, aliasSession);
 
-        if (inboxRequestSeq === gmailInboxFetchSeq) {
+        if (inboxRequestSeq === getGmailInboxFetchSeq()) {
           // Do not block the popup response on encrypted storage writes.
           // The caller already receives `messages`; storage sync is best-effort UI hydration.
           void (async () => {

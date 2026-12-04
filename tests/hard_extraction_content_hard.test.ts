@@ -3,11 +3,10 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { extractAll } from '../src/services/intelligentExtractor';
 import { extractOTP } from '../src/services/extraction/otpExtractor';
-import { extractActivationLink } from '../src/services/extraction/linkExtractor';
-import { analyzeEmailZones } from '../src/services/extraction/zoneAnalyzer';
 import { detectProvider } from '../src/services/extraction/providerDetector';
+import { analyzeEmailZones } from '../src/services/extraction/zoneAnalyzer';
+import { extractAll } from '../src/services/intelligentExtractor';
 import { deepQuerySelectorAll, getUniqueSelector } from '../src/utils/core';
 
 beforeEach(() => {
@@ -49,7 +48,9 @@ describe('IntelligentExtractor — cross-validation & double-sanitize', () => {
       'no-reply@example.com'
     );
     expect(result.otp === null || result.otp?.code === '482913').toBe(true);
-    if (result.otp) expect(result.otp.code).not.toContain('&amp;');
+    if (result.otp) {
+      expect(result.otp.code).not.toContain('&amp;');
+    }
   });
 
   it('extractAll falls back plain text when html stripping loses context', () => {
@@ -92,7 +93,7 @@ describe('ProviderDetector — phishing boost guard', () => {
       'security@github.com',
       'Your GitHub verification code is 123456',
       '',
-      'github.com'
+      ['https://github.com/settings/emails/confirm']
     );
     expect(provider).toBeDefined();
   });

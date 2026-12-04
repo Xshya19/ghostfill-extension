@@ -312,14 +312,20 @@
   "inboxWaitingDescription": {
     "message": "Use your address above. Messages and codes appear here."
   },
-  "offlineBannerText": { "message": "No internet connection — new emails pause until you're back online." },
-  "offlineGenerateIdentity": { "message": "You are offline. Please connect to the internet to generate an identity." },
+  "offlineBannerText": {
+    "message": "No internet connection — new emails pause until you're back online."
+  },
+  "offlineGenerateIdentity": {
+    "message": "You are offline. Please connect to the internet to generate an identity."
+  },
   "serverTimeout": { "message": "Server took too long. Try again." },
   "offlineReconnect": { "message": "You're offline — reconnect to generate a new address." },
   "skipToMainContent": { "message": "Skip to main content" },
   "goBackToHub": { "message": "Go back to hub" },
   "connectGmail": { "message": "Connect Gmail" },
-  "connectGmailDescription": { "message": "Create site-specific aliases and sync OTP emails from your Gmail account." },
+  "connectGmailDescription": {
+    "message": "Create site-specific aliases and sync OTP emails from your Gmail account."
+  },
   "connecting": { "message": "Connecting…" },
   "gmailAliasLabel": { "message": "Gmail Alias" },
   "connectedBadge": { "message": "Connected" },
@@ -376,7 +382,9 @@
   "copyEmailAddressToClipboard": { "message": "Copy email address to clipboard" },
   "copyEmailToClipboard": { "message": "Copy email to clipboard" },
   "systemError": { "message": "System error" },
-  "popupRenderFailed": { "message": "The popup interface failed to render. Reset the interface to reload GhostFill." },
+  "popupRenderFailed": {
+    "message": "The popup interface failed to render. Reset the interface to reload GhostFill."
+  },
   "resetInterface": { "message": "Reset Interface" },
   "openSettings": { "message": "Open settings" },
   "openHelpCenter": { "message": "Open help center" },
@@ -389,7 +397,9 @@
   "realTimeSync": { "message": "Real-time Sync" },
   "directSource": { "message": "Direct" },
   "verificationCodeCopied": { "message": "Verification code copied" },
-  "otpActivePageUnavailable": { "message": "Couldn’t access the active page. Copy the code instead." },
+  "otpActivePageUnavailable": {
+    "message": "Couldn’t access the active page. Copy the code instead."
+  },
   "otpFormPageRequired": { "message": "Open a page with a verification form, then try again." },
   "otpFilled": { "message": "Verification code filled" },
   "otpFillFailed": { "message": "Couldn’t fill a code on this page. Copy it instead." },
@@ -399,11 +409,15 @@
   "codeExpired": { "message": "Code expired" },
   "listeningForCodes": { "message": "Listening for codes" },
   "checkInboxFreshCode": { "message": "Check your inbox for a fresh verification code." },
-  "codesAppearHere": { "message": "Verification codes from your ghost inbox will appear here instantly." },
+  "codesAppearHere": {
+    "message": "Verification codes from your ghost inbox will appear here instantly."
+  },
   "shortcutLabel": { "message": "Shortcut" },
   "pressShortcutBefore": { "message": "Press " },
   "pressShortcutAfter": { "message": " on a page to fill the current form." },
-  "assignAutoFillShortcut": { "message": "Assign an Auto-fill shortcut in Chrome, or use Copy above." },
+  "assignAutoFillShortcut": {
+    "message": "Assign an Auto-fill shortcut in Chrome, or use Copy above."
+  },
   "copyOtpCode": { "message": "Copy OTP code $1" },
   "verificationCodeExpiry": { "message": "Verification code expiry $1" },
   "strengthWeak": { "message": "Weak" },
@@ -435,7 +449,9 @@
   "tryAgain": { "message": "Try again" },
   "gmailSettingsLabel": { "message": "Gmail settings" },
   "createGmailAliases": { "message": "Create Gmail aliases" },
-  "signInGenerateTrackAliases": { "message": "Sign in to generate and track unlimited Gmail aliases." },
+  "signInGenerateTrackAliases": {
+    "message": "Sign in to generate and track unlimited Gmail aliases."
+  },
   "connectWithGoogle": { "message": "Connect with Google" },
   "loadingEllipsis": { "message": "Loading…" },
   "disconnect": { "message": "Disconnect" },
@@ -454,7 +470,9 @@
   "failedDisconnectGmail": { "message": "Failed to disconnect Gmail" },
   "connectedWithEmail": { "message": "Connected: $1" },
   "confirmGenerateEmailTitle": { "message": "Generate a new email?" },
-  "confirmGenerateEmailMessage": { "message": "Your current temporary email and its inbox will be permanently lost. This action cannot be undone." },
+  "confirmGenerateEmailMessage": {
+    "message": "Your current temporary email and its inbox will be permanently lost. This action cannot be undone."
+  },
   "generateEmailConfirm": { "message": "Generate email" },
   "generateConfirm": { "message": "Generate" },
   "openingActivationLinkEllipsis": { "message": "Opening activation link…" },
@@ -521,7 +539,9 @@
   "checkForUpdates": { "message": "Check for updates" },
   "checkingUpdateMessage": { "message": "Checking the latest published release…" },
   "updateCheckPrompt": { "message": "Check for a newer published version of GhostFill." },
-  "updateCheckFailed": { "message": "Could not check for updates. Check your connection and try again." },
+  "updateCheckFailed": {
+    "message": "Could not check for updates. Check your connection and try again."
+  },
   "updateAvailable": { "message": "Version $1 is available. You have $2." },
   "updateAhead": { "message": "Your installed version $1 is newer than the published version $2." },
   "updateCurrent": { "message": "Version $1 matches the latest published release." },
@@ -531,11 +551,19 @@
   "downloadMatchingChecksum": { "message": "Download matching checksum" },
   "viewPublishedReleases": { "message": "View published releases" },
   "applyUpdateThenReload": { "message": "Apply the update, then reload" },
-  "applyUpdateInstructions": { "message": "On Windows, open your installed GhostFill folder and run Update GhostFill.cmd. To use a downloaded package, save the ZIP and checksum together, then drag the ZIP onto that shortcut. On macOS or Linux, replace the files in the same installed folder with the matching built package." },
-  "tempEmailOnlyBuildNote": { "message": "This is the temporary-email-only build. Ask your maintainer for the same build profile; published ZIPs include Gmail." },
-  "reloadAfterSignupNote": { "message": "Finish your current signup before reloading. Reload loads files already on your computer; refresh your signup tabs afterward." },
+  "applyUpdateInstructions": {
+    "message": "On Windows, open your installed GhostFill folder and run Update GhostFill.cmd. To use a downloaded package, save the ZIP and checksum together, then drag the ZIP onto that shortcut. On macOS or Linux, replace the files in the same installed folder with the matching built package."
+  },
+  "tempEmailOnlyBuildNote": {
+    "message": "This is the temporary-email-only build. Ask your maintainer for the same build profile; published ZIPs include Gmail."
+  },
+  "reloadAfterSignupNote": {
+    "message": "Finish your current signup before reloading. Reload loads files already on your computer; refresh your signup tabs afterward."
+  },
   "reloadAfterUpdating": { "message": "Reload after updating" },
-  "aboutTagline": { "message": "Disposable emails, secure passwords, and automatic OTP detection & fill." },
+  "aboutTagline": {
+    "message": "Disposable emails, secure passwords, and automatic OTP detection & fill."
+  },
   "aboutTaglineSub": { "message": "Free and open source." },
   "sourceOnGithub": { "message": "Source on GitHub" },
   "reportAnIssue": { "message": "Report an issue" },
@@ -560,26 +588,40 @@
   "importAction": { "message": "Import" },
   "debuggingSection": { "message": "Debugging" },
   "debugLogging": { "message": "Debug logging" },
-  "debugLoggingDescription": { "message": "Show detailed GhostFill activity in the browser console. Changes save automatically." },
-  "debugLoggingMaskedNote": { "message": "Logs stay in your browser. Sensitive values are masked." },
+  "debugLoggingDescription": {
+    "message": "Show detailed GhostFill activity in the browser console. Changes save automatically."
+  },
+  "debugLoggingMaskedNote": {
+    "message": "Logs stay in your browser. Sensitive values are masked."
+  },
   "viewTheLogs": { "message": "View the logs" },
   "debugLogsInboxPart1": { "message": "For inbox and verification activity, open " },
   "debugLogsInboxPart2": { "message": ", find GhostFill, and click " },
   "debugLogsInboxPart3": { "message": ". Select " },
-  "debugLogsFieldPart1": { "message": "For field detection and filling, open Developer Tools on the signup page (F12 on Windows/Linux, Option + Command + I on macOS) and select " },
+  "debugLogsFieldPart1": {
+    "message": "For field detection and filling, open Developer Tools on the signup page (F12 on Windows/Linux, Option + Command + I on macOS) and select "
+  },
   "debugLogsFilterPart1": { "message": "Filter for " },
   "debugLogsFilterPart2": { "message": ", enable " },
-  "debugLogsFilterPart3": { "message": ", then repeat the action that failed. Turn debug logging off when finished." },
+  "debugLogsFilterPart3": {
+    "message": ", then repeat the action that failed. Turn debug logging off when finished."
+  },
   "settingsFileTooLarge": { "message": "Settings files must be smaller than 256 KB." },
-  "invalidSettingsFile": { "message": "Invalid settings file. Please select a valid GhostFill settings JSON." },
+  "invalidSettingsFile": {
+    "message": "Invalid settings file. Please select a valid GhostFill settings JSON."
+  },
   "settingsFileUnreadable": { "message": "GhostFill could not read that settings file." },
   "preferredEmailService": { "message": "Preferred email service" },
-  "preferredEmailServiceDescription": { "message": "Choose the default service for generating temporary emails" },
+  "preferredEmailServiceDescription": {
+    "message": "Choose the default service for generating temporary emails"
+  },
   "customDomainSettingsAriaLabel": { "message": "Custom domain settings" },
   "customEmailDomain": { "message": "Custom email domain" },
   "customEmailDomainPlaceholder": { "message": "e.g. mail.private.com" },
   "apiEndpointLabel": { "message": "API endpoint (Cloudflare Worker)" },
-  "customEndpointAllowHint": { "message": "Allow GhostFill to connect to this endpoint before using your custom service." },
+  "customEndpointAllowHint": {
+    "message": "Allow GhostFill to connect to this endpoint before using your custom service."
+  },
   "allowEndpointAccess": { "message": "Allow endpoint access" },
   "apiKeyLabel": { "message": "API key" },
   "apiKeySecurityNote": { "message": "Stored in memory only (cleared on extension reload)" },
@@ -592,10 +634,14 @@
   "gmailClientIdSaveFailed": { "message": "Could not save Gmail Client ID." },
   "gmailClientIdClearFailed": { "message": "Could not clear Gmail Client ID." },
   "endpointAccessAllowed": { "message": "Endpoint access allowed." },
-  "endpointAccessDenied": { "message": "Access was not granted. Your custom service cannot connect yet." },
+  "endpointAccessDenied": {
+    "message": "Access was not granted. Your custom service cannot connect yet."
+  },
   "endpointAccessFailed": { "message": "Could not allow endpoint access." },
   "autoCheckInbox": { "message": "Auto-check inbox" },
-  "autoCheckInboxDescription": { "message": "Automatically check for new emails in the background" },
+  "autoCheckInboxDescription": {
+    "message": "Automatically check for new emails in the background"
+  },
   "checkInterval": { "message": "Check interval" },
   "checkIntervalDescription": { "message": "Used when auto-check is on. Enter 3–60 seconds." },
   "checkIntervalAriaDescription": { "message": "Enter a value between 3 and 60 seconds" },
@@ -603,7 +649,9 @@
   "notAssigned": { "message": "Not assigned" },
   "unknownEmailService": { "message": "Unknown email service: $1" },
   "themeToggleAriaLabel": { "message": "Current theme: $1. Switch to $2." },
-  "settingsLoadError": { "message": "Couldn't load your saved settings ($1). Showing defaults — changes won't autosave until loading succeeds." },
+  "settingsLoadError": {
+    "message": "Couldn't load your saved settings ($1). Showing defaults — changes won't autosave until loading succeeds."
+  },
   "healthNoCallsRecorded": { "message": "No calls recorded yet" },
   "healthNotChecked": { "message": "Not checked" },
   "healthHintGenerateEmail": { "message": "Generate an email to start tracking live status." },
@@ -614,7 +662,9 @@
   "healthDetail": { "message": "$1: $2 · $3% success · ~$4ms avg" },
   "healthFailureOne": { "message": "$1 failure in a row" },
   "healthFailureMany": { "message": "$1 failures in a row" },
-  "healthLoadFailed": { "message": "Couldn't load provider status ($1). GhostFill will retry automatically." },
+  "healthLoadFailed": {
+    "message": "Couldn't load provider status ($1). GhostFill will retry automatically."
+  },
   "unableToReachServiceWorker": { "message": "Unable to reach service worker" },
   "healthNoProviderData": { "message": "No provider data returned" },
   "unknownError": { "message": "Unknown error" },
@@ -640,5 +690,7 @@
   "closeSearch": { "message": "Close search" },
   "serviceWorkerNoSettings": { "message": "Service worker returned no settings" },
   "driftzNotePart1": { "message": "Driftz uses " },
-  "driftzNotePart2": { "message": "by default. GhostFill checks the returned domain and retries when needed. Site acceptance can vary." }
+  "driftzNotePart2": {
+    "message": "by default. GhostFill checks the returned domain and retries when needed. Site acceptance can vary."
+  }
 }

@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 import { truncate } from '../../utils/core';
+import { stripInvisibleSmugglingChars } from '../../utils/sanitization.core';
 
 // ───────────────────────────────────────────────────────────────────────
 //  HTML PROCESSING UTILITIES
@@ -155,6 +156,10 @@ export function decodeHtmlEntities(html: string): string {
     '&bull;': '•',
     '&middot;': '·',
     '&shy;': '',
+    '&zwnj;': '',
+    '&zwj;': '',
+    '&lrm;': '',
+    '&rlm;': '',
   };
 
   let result = html;
@@ -164,19 +169,31 @@ export function decodeHtmlEntities(html: string): string {
   }
 
   // Hex entities
-  result = result.replace(/&#x([0-9a-fA-F]+);/gi, (_, hex) => {
-    const val = parseInt(hex, 16);
-    return val >= 32 || val === 9 || val === 10 || val === 13 ? String.fromCharCode(val) : '';
-  });
+  result = result.replace(/&#x([0-9a-fA-F]+);/gi, (_, hex) =>
+    decodeNumericEntityCodePoint(parseInt(hex, 16))
+  );
 
   // Decimal entities
-  result = result.replace(/&#(\d+);/gi, (_, dec) => {
-    const val = parseInt(dec, 10);
-    return val >= 32 || val === 9 || val === 10 || val === 13 ? String.fromCharCode(val) : '';
-  });
+  result = result.replace(/&#(\d+);/gi, (_, dec) =>
+    decodeNumericEntityCodePoint(parseInt(dec, 10))
+  );
 
-  // Strip zero-width characters
-  return result.replace(/[\u00AD\u200B-\u200D\uFEFF]/g, '');
+  // Strip invisible smuggling characters
+  return stripInvisibleSmugglingChars(result);
+}
+
+function decodeNumericEntityCodePoint(val: number): string {
+  if (!Number.isFinite(val) || val > 0x10ffff) {
+    return '';
+  }
+  if (val >= 32 || val === 9 || val === 10 || val === 13) {
+    try {
+      return String.fromCodePoint(val);
+    } catch {
+      return '';
+    }
+  }
+  return '';
 }
 
 /**
@@ -187,7 +204,7 @@ export function stripHtml(html: string): string {
     return '';
   }
 
-  return html
+  return stripInvisibleSmugglingChars(html)
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
     .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, ' ')
@@ -211,7 +228,7 @@ export function stripHtmlPreserveStructure(html: string): string {
     return '';
   }
 
-  return html
+  return stripInvisibleSmugglingChars(html)
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, '')
@@ -377,36 +394,52 @@ export function hasUrlParams(url: string, paramNames: string[]): string | null {
 }
 
 /**
+ * Canonical lowercase set of known tracking and click-ID query parameters
+ * stripped during URL normalization without disturbing auth tokens.
+ */
+export const TRACKING_PARAM_NAMES = new Set<string>([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'utm_id',
+  'fbclid',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'ttclid',
+  'twclid',
+  'li_fat_id',
+  '_gl',
+  'mc_cid',
+  'mc_eid',
+  'ref',
+  '_hsenc',
+  '_hsmi',
+  'trk',
+  'trkcampaign',
+  'sc_channel',
+  'sc_campaign',
+  'sc_content',
+  'mkt_tok',
+  'vero_id',
+  'oly_enc_id',
+  'oly_anon_id',
+]);
+
+/**
  * Normalize URL by removing tracking parameters
  */
 export function normalizeUrl(url: string): string {
-  const junkParams = [
-    'utm_source',
-    'utm_medium',
-    'utm_campaign',
-    'utm_content',
-    'utm_term',
-    'fbclid',
-    'gclid',
-    'mc_cid',
-    'mc_eid',
-    'ref',
-    '_hsenc',
-    '_hsmi',
-    'trk',
-    'trkCampaign',
-    'sc_channel',
-    'sc_campaign',
-    'sc_content',
-    'mkt_tok',
-    'vero_id',
-    'oly_enc_id',
-    'oly_anon_id',
-  ];
-
   try {
     const u = new URL(url);
-    junkParams.forEach((p) => u.searchParams.delete(p));
+    for (const key of Array.from(u.searchParams.keys())) {
+      if (TRACKING_PARAM_NAMES.has(key.toLowerCase())) {
+        u.searchParams.delete(key);
+      }
+    }
     return u.toString();
   } catch {
     return url;

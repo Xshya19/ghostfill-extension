@@ -291,3 +291,44 @@ describe('Encryption — encrypt/decrypt edge cases', () => {
     expect(enc.validatePasswordStrength('abcd1234').feedback.length).toBeGreaterThan(0);
   });
 });
+
+describe('Storage & Session Key Lifecycle Hardening', () => {
+  it('onExtensionUnload clears in-memory keys without deleting chrome.storage.session seeds', async () => {
+    vi.useRealTimers();
+    const sessionRemove = chrome.storage.session.remove as ReturnType<typeof vi.fn>;
+    await chrome.storage.session.set({
+      sessionKeySeed: 'seed-bytes',
+      ghostfill_secret_customDomainKey: 'secret-token',
+    });
+    sessionRemove.mockClear();
+
+    enc.onExtensionUnload();
+    storageService.onExtensionUnload();
+
+    expect(sessionRemove).not.toHaveBeenCalled();
+  });
+
+  it('encryptWriteBatch encrypts Zoho and Microsoft profile keys before persistence', async () => {
+    vi.useRealTimers();
+    const setSpy = vi.mocked(chrome.storage.local.set);
+    setSpy.mockClear();
+
+    await enc.initializeSecureEncryption();
+    await storageService.setImmediate('zohoProfile', {
+      accountId: 'z1',
+      email: 'alice@zoho.com',
+      displayName: 'Alice',
+    });
+    await storageService.setImmediate('microsoftProfile', {
+      userId: 'm1',
+      email: 'alice@outlook.com',
+      displayName: 'Alice',
+    });
+
+    const persistedEntries = Object.assign({}, ...setSpy.mock.calls.map(([payload]) => payload));
+    expect(typeof persistedEntries.zohoProfile).toBe('string');
+    expect((persistedEntries.zohoProfile as string).startsWith('v1:')).toBe(true);
+    expect(typeof persistedEntries.microsoftProfile).toBe('string');
+    expect((persistedEntries.microsoftProfile as string).startsWith('v1:')).toBe(true);
+  });
+});

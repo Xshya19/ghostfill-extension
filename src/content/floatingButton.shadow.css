@@ -47,7 +47,7 @@
   cursor: pointer;
   touch-action: manipulation;
   color: var(--fab-accent);
-  outline: none;
+  outline: 2px solid transparent;
   transition: border-color 160ms var(--ease-out-expo);
 }
 
@@ -206,12 +206,14 @@
 
 .gf-otp-waiting-indicator {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -5px;
+  right: -5px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: var(--gf-primary);
+  border: 2px solid var(--gf-glass-solid);
+  box-shadow: 0 2px 6px rgba(var(--gf-primary-rgb), 0.35);
   opacity: 0;
   transform: scale(0.92);
   transition:
@@ -292,22 +294,25 @@
 .gf-menu-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-height: 44px;
-  padding: 8px 9px;
+  padding: 8px 10px;
   width: 100%;
   cursor: pointer;
-  border-radius: 11px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 590;
   color: var(--text);
   text-align: left;
-  outline: none;
+  outline: 2px solid transparent;
   position: relative;
   z-index: 2;
+  transition:
+    background-color 120ms var(--ease-out-expo),
+    border-color 120ms var(--ease-out-expo);
 }
 
 .gf-menu-item:focus-visible {
@@ -390,6 +395,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .gf-fab:not(.gf-quiet):hover {
+    background: var(--gf-glass-control-hover, var(--gf-glass-control));
+    border-color: var(--gf-glass-border);
+  }
+
   .gf-fab:not(.gf-quiet):hover::after {
     opacity: 1;
   }

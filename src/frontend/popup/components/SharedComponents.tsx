@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
   RefreshCw,
@@ -36,7 +36,6 @@ import React, {
   ReactNode,
 } from 'react';
 
-import ghostLogoImg from '../../../assets/icons/icon128.png';
 import notionLogoImg from '../../../assets/icons/notion.png';
 import qwenLogoImg from '../../../assets/icons/qwen.png';
 
@@ -74,52 +73,16 @@ import { createLogger } from '../../../utils/logger';
 import { safeSendMessage, safeSendTabMessage } from '../../../utils/messaging';
 import { containsRemoteEmailAssets, sanitizeEmailBody } from '../../../utils/sanitization.core';
 import { t } from '../../i18n';
-import { tweenIn, tweenOut, Button, IconButton } from '../../ui';
+import { tweenIn, tweenOut, Button, IconButton, useSiblingIsolation } from '../../ui';
 import { useStorageSubscription } from '../hooks';
 import { GmailLogo } from './ProviderLogos';
 
+const ghostLogoImg =
+  typeof chrome !== 'undefined' && chrome.runtime?.getURL
+    ? chrome.runtime.getURL('assets/icons/icon128.png')
+    : 'assets/icons/icon128.png';
+
 export { getSenderSource } from '../../../utils/emailIdentity';
-
-/** Keep background content out of the accessibility tree while a dialog is open. */
-function useDialogIsolation(
-  isOpen: boolean,
-  overlayRef: React.RefObject<HTMLElement | null>
-): void {
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const overlay = overlayRef.current;
-    const parent = overlay?.parentElement;
-    if (!overlay || !parent) {
-      return;
-    }
-
-    const siblings = Array.from(parent.children).filter(
-      (child): child is HTMLElement => child !== overlay
-    );
-    const previous = siblings.map((sibling) => ({
-      sibling,
-      inert: sibling.inert,
-      ariaHidden: sibling.getAttribute('aria-hidden'),
-    }));
-    siblings.forEach((sibling) => {
-      sibling.inert = true;
-      sibling.setAttribute('aria-hidden', 'true');
-    });
-
-    return () => {
-      previous.forEach(({ sibling, inert, ariaHidden }) => {
-        sibling.inert = inert;
-        if (ariaHidden === null) {
-          sibling.removeAttribute('aria-hidden');
-        } else {
-          sibling.setAttribute('aria-hidden', ariaHidden);
-        }
-      });
-    };
-  }, [isOpen, overlayRef]);
-}
 
 // --- AccountCard.tsx ---
 // NOTE: Gmail is the only real-mail provider. Zoho/Outlook were removed
@@ -664,7 +627,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const wasOpenRef = useRef<boolean>(false);
   const titleId = useId();
   const descId = useId();
-  useDialogIsolation(isOpen, overlayRef);
+  useSiblingIsolation(isOpen, overlayRef);
 
   // Track open/close transitions to restore focus ONLY when the modal closes
   // (not on every render where isOpen is false, which would steal focus from
@@ -1138,7 +1101,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
   const copiedTextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useDialogIsolation(isOpen, overlayRef);
+  useSiblingIsolation(isOpen, overlayRef);
 
   // Best-fit: grow the iframe to its content height so the modal body owns
   // the ONLY scrollbar.
@@ -2158,7 +2121,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useDialogIsolation(open, overlayRef);
+  useSiblingIsolation(open, overlayRef);
 
   useEffect(() => {
     if (!open) {

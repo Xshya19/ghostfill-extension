@@ -1,10 +1,10 @@
+use crate::encoder::{softmax_in_place, D_MODEL};
 use wasm_bindgen::prelude::*;
-use crate::encoder::{D_MODEL, softmax_in_place};
 
 pub const D_POINTER: usize = 24;
 
-const DIR_DECAY: [f32; 6] = [1.0, 0.55, 0.3025, 0.166375, 0.09150625, 0.0503284375];
-const DIR_SUMS: [f32; 7] = [0.0, 1.0, 1.55, 1.8525, 2.018875, 2.11038125, 2.1607096875];
+const DIR_DECAY: [f32; 6] = [1.0, 0.55, 0.3025, 0.166375, 0.09150625, 0.050_328_437];
+const DIR_SUMS: [f32; 7] = [0.0, 1.0, 1.55, 1.8525, 2.018875, 2.110_381_4, 2.160_709_6];
 
 #[wasm_bindgen]
 pub fn pool_directional_windows(
@@ -65,18 +65,17 @@ pub fn cross_attend_context(
     attn_scratch: &mut [f32],
 ) {
     let scale = 1.0 / (D_MODEL as f32).sqrt();
-    for t in 0..seq_len {
+    for (t, scratch) in attn_scratch.iter_mut().enumerate().take(seq_len) {
         let mut dot = 0.0f32;
         let off = t * D_MODEL;
         for d in 0..D_MODEL {
             dot += q[d] * h[off + d];
         }
-        attn_scratch[t] = dot * scale;
+        *scratch = dot * scale;
     }
     softmax_in_place(attn_scratch, seq_len, 1.0);
     out_ctx.fill(0.0);
-    for t in 0..seq_len {
-        let w = attn_scratch[t];
+    for (t, &w) in attn_scratch.iter().enumerate().take(seq_len) {
         let off = t * D_MODEL;
         for d in 0..D_MODEL {
             out_ctx[d] += w * h[off + d];
@@ -105,8 +104,8 @@ pub fn candidate_set_interaction(
 
     for i in 0..k {
         let z_off = i * d_pointer;
-        for d in 0..d_pointer {
-            rival_buf[d] = f32::NEG_INFINITY;
+        for slot in rival_buf.iter_mut().take(d_pointer) {
+            *slot = f32::NEG_INFINITY;
         }
 
         for j in 0..k {
@@ -133,7 +132,8 @@ pub fn candidate_set_interaction(
                 sum += rival_buf[d] * weights[w_off + d];
             }
             // GELU activation
-            let gelu_val = 0.5 * sum * (1.0 + (0.79788456 * (sum + 0.044715 * sum * sum * sum)).tanh());
+            let gelu_val =
+                0.5 * sum * (1.0 + (0.797_884_6 * (sum + 0.044715 * sum * sum * sum)).tanh());
             out_refined[z_off + o] = latents[z_off + o] + gelu_val;
         }
     }

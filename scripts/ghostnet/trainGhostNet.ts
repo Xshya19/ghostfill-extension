@@ -259,9 +259,9 @@ function encodeSample(s: CorpusEmailSample, vocabMap: Map<string, number>): Enco
   const exp = s.pageExpectation;
   const hasPageExp =
     exp &&
-      (exp.hasOtpInputs !== undefined ||
-        exp.expectedOtpLength !== undefined ||
-        exp.hasMagicLinkPrompt !== undefined)
+    (exp.hasOtpInputs !== undefined ||
+      exp.expectedOtpLength !== undefined ||
+      exp.hasMagicLinkPrompt !== undefined)
       ? 1
       : 0;
   const intentIdx = INTENT_INDEX.get(s.label.intent) ?? 6;
@@ -529,7 +529,7 @@ async function runStage1MultiWorker(
     });
   };
 
-  let flatParams = packParamsFlat(params);
+  const flatParams = packParamsFlat(params);
   const mBuf = new Float32Array(flatParams.length);
   const vBuf = new Float32Array(flatParams.length);
   const gradSum = new Float32Array(flatParams.length);
@@ -1166,7 +1166,7 @@ async function main(): Promise<void> {
   console.log(
     `[GhostNet] Stage 1 calibrated temperatures: T_intent=${tIntent}, T_otp=${tOtp}, T_link=${tLink}`
   );
-  show
+
   // Stage 2 Action Reasoner polish on Int8-dequantized Stage 1
   const dequantParams = buildDequantizedStage1Params(params);
   stage2ActionPolish(dequantParams, trainEncoded, valEncoded, tIntent);

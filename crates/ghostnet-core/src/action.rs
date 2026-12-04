@@ -1,10 +1,11 @@
-use wasm_bindgen::prelude::*;
 use crate::encoder::D_MODEL;
 use crate::pointer::D_POINTER;
+use wasm_bindgen::prelude::*;
 
 pub const D_ACTION_IN: usize = D_MODEL + D_POINTER * 2 + 16 + 16 + 4; // 116
 
 #[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
 pub fn score_candidates_and_aggregate(
     refined_latents: &[f32],
     k: usize,
@@ -19,13 +20,13 @@ pub fn score_candidates_and_aggregate(
     win_latent_out: &mut [f32],
 ) -> f32 {
     let s_bias = score_bias.as_deref().map(|b| b[0]).unwrap_or(0.0);
-    for i in 0..k {
+    for (i, prob_slot) in probs_out.iter_mut().enumerate().take(k) {
         let z_off = i * d_pointer;
         let mut sc = s_bias;
         for d in 0..d_pointer {
             sc += score_weights[d] * refined_latents[z_off + d];
         }
-        probs_out[i] = sc;
+        *prob_slot = sc;
     }
 
     let n_bias = null_score_bias.as_deref().map(|b| b[0]).unwrap_or(0.0);
@@ -38,8 +39,7 @@ pub fn score_candidates_and_aggregate(
     crate::encoder::softmax_in_place(probs_out, k + 1, temperature);
 
     win_latent_out.fill(0.0);
-    for i in 0..k {
-        let p = probs_out[i];
+    for (i, &p) in probs_out.iter().enumerate().take(k) {
         let z_off = i * d_pointer;
         for d in 0..d_pointer {
             win_latent_out[d] += p * refined_latents[z_off + d];

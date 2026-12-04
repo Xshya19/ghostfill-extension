@@ -2,6 +2,24 @@
 
 All notable changes are documented here.
 
+## [Unreleased]
+
+- **MV3 Security & Trust Boundaries**:
+  - Added `'wasm-unsafe-eval'` to extension CSP (`manifest.json`, `manifest.full-overrides.json`) for MV3 Wasm execution and enforced SSRF private/loopback/link-local host blocks in `src/utils/customEndpoint.ts`.
+  - Restricted privileged background UI/account actions via `isTrustedExtensionUiSender` and blocked cross-origin subframe `GET_LAST_OTP`/`MARK_OTP_USED` calls in `src/background/messageHandler.ts`.
+  - Hardened `activationLinkGuard.ts` against `@` authority userinfo tricks, IDN `xn--` Punycode hosts, `javascript:`/`data:`/`vbscript:`/`//` redirect parameters, and external open redirects.
+- **Leaky Autofill, Unicode Smuggling & UI Spoofing Shields**:
+  - Introduced `src/shared/elementVisibility.ts` (`clip-path`, `content-visibility: hidden`, `clip: rect(0)`, `filter: opacity(0)`, `visibility: collapse`, `inert`, `1×1` `.sr-only`, extreme negative offscreen traps, and ancestor concealment) across form detection, page analysis, field classification, and autofill.
+  - Exported shared `stripInvisibleSmugglingChars` in `src/utils/sanitization.core.ts` and matched normalization in `crates/ghostnet-core/src/tokenizer.rs` and `emailDocument.ts` (plus CSS hidden-trap checks for `clip-path`, `content-visibility: hidden`, `clip`, and `filter: opacity(0)`).
+  - Locked `GhostLabel` inside a closed Shadow DOM with `all: initial` and `e.isTrusted` action checks; coordinated `FloatingButton` + `SmartFabPresenter` Escape handling (`onEscapeBeforeDismiss`), `adoptedStyleSheets` support, and `pageStatus` Escape dismissal; made `normalizeUrl` tracking parameter stripping case-insensitive across modern ad trackers.
+- **NIST SP 800-63B Rev. 4 & Rust/Wasm Stability**:
+  - Updated `passwordService.ts` and `crates/ghostnet-core/src/password.rs` with breached/common word and keyboard-walk screening, `u8` checked arithmetic for multibyte UTF-8 passphrases, and `>= 15`-character passphrase support without forced composition hints.
+  - Fixed Rust UTF-16 slicing & neural bounds guards (`neural_engine.rs`, `tokenizer.rs`, `anti_pattern.rs`), expanded Rust unit tests to 12/12 passing under `clippy -D warnings`, and rebuilt synced runtime `.wasm` assets.
+- **MV3 Cold-Wake, SPA Lifecycle, Options A11y & CI/CD**:
+  - Extracted shared `src/content/navigationWatcher.ts` and `src/background/sessionReset.ts`, added cold-wake `ensureInitialized()` guards across background alarm/command/menu handlers, cleaned closed `otpWaitingTabs` via `chrome.tabs.onRemoved`, added `fetchWithTimeout` timeouts to Zoho/Microsoft OAuth requests, and persisted session cache keys across SW idle restarts.
+  - Enhanced Options accessibility (WCAG 2.2 AA `axe-core` audit, CommandPalette ARIA `listbox`/`status`, focus trap recovery, session-secret save telemetry, reload save flush, mobile spacing, `forced-colors` & high-contrast styles) while keeping popup UX unchanged.
+  - Upgraded CI/CD (`.github/workflows/ci.yml`, `security.yml`, `release.yml`, `dependabot.yml`) with formatting, circular-dependency checks, strict ESLint (`--max-warnings 0`), Rust Clippy/rustfmt, targeted security regressions, Windows updater smoke tests, and pre-release public-profile audits.
+
 ## 1.2.0 — 2026-11-19
 
 - **Rust WebAssembly Core (`crates/ghostnet-core`)**:

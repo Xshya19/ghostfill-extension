@@ -16,42 +16,6 @@ export class GetnadaService {
   }
 
   async createAccount(prefix?: string, _signal?: AbortSignal): Promise<EmailAccount> {
-    try {
-      const res = await fetchWithTimeout(`${BASE_URL}/inboxes`, { signal: _signal ?? null });
-      if (res.ok) {
-        const data: unknown = await res.json();
-        const pool = Array.isArray(data)
-          ? data
-          : data && typeof data === 'object'
-            ? ((data as Record<string, unknown>).inboxes ?? (data as Record<string, unknown>).data)
-            : null;
-        if (Array.isArray(pool) && pool.length > 0) {
-          const inbox = pool[Math.floor(Math.random() * pool.length)] as Record<
-            string,
-            unknown
-          > | null;
-          const sharedEmail = inbox && (inbox.email || inbox.address || inbox.id);
-          if (typeof sharedEmail === 'string' && sharedEmail.includes('@')) {
-            const [login = '', domain = 'getnada.com'] = sharedEmail.split('@');
-            const now = Date.now();
-            log.info('getnada: adopted shared inbox address', { email: sharedEmail });
-            return {
-              id: `getnada_${now}_${login}`,
-              username: login,
-              login,
-              domain,
-              fullEmail: sharedEmail,
-              createdAt: now,
-              expiresAt: now + 24 * 60 * 60 * 1000,
-              service: 'getnada',
-            };
-          }
-        }
-      }
-    } catch (e) {
-      log.debug('getnada shared-inbox discovery failed, using fallback', e);
-    }
-
     const login = prefix || generateHumanLikeUsername();
     const domain = 'getnada.com';
     const fullEmail = `${login}@${domain}`;

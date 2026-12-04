@@ -18,6 +18,7 @@ import { evaluateFab } from '../fab';
 const STYLES = `
 ${generateHostThemeStyles()}
 :host {
+  all: initial;
   display: block;
   position: absolute;
   z-index: 2147483646;
@@ -39,14 +40,21 @@ ${generateHostThemeStyles()}
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid var(--gf-glass-stroke);
   background: var(--gf-glass-solid);
   color: var(--gf-primary-text);
-  box-shadow: var(--gf-glass-inner);
-  transition: transform 120ms ease-out;
+  box-shadow: var(--gf-glass-inner), var(--gf-shadow-sm);
+  transition:
+    transform 120ms ease-out,
+    border-color 140ms ease-out,
+    background-color 140ms ease-out;
 }
-.ghost-icon-container:active { transform: scale(0.97); }
+:host(:hover) .ghost-icon-container {
+  background: var(--gf-glass-control-hover, var(--gf-surface-2));
+  border-color: var(--gf-glass-border);
+}
+.ghost-icon-container:active { transform: scale(0.96); }
 :host(:focus-visible) { outline: 2px solid var(--gf-primary); outline-offset: 2px; }
 .ghost-svg { width: 15px; height: 15px; }
 .gl-spinner {
@@ -61,7 +69,11 @@ ${generateHostThemeStyles()}
 .ghost-icon-container.gl-loading { cursor: wait; }
 .ghost-icon-container.gl-success { color: var(--gf-mint-text); border-color: var(--gf-mint-text); }
 .ghost-icon-container.gl-error { color: var(--gf-coral-text); border-color: var(--gf-coral-text); }
-.ghost-icon-container.gl-otp-ready { color: var(--gf-primary-text); border-color: var(--gf-primary-text); }
+.ghost-icon-container.gl-otp-ready {
+  color: var(--gf-primary-text);
+  border-color: var(--gf-primary-text);
+  box-shadow: 0 0 0 2px rgba(var(--gf-primary-rgb), 0.18), var(--gf-glass-inner);
+}
 .gl-tooltip {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -110,52 +122,37 @@ let sharedStyleSheet: CSSStyleSheet | null = null;
 
 class GhostLabelIcons {
   static readonly GHOST = `
-    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 2C8.13 2 5 5.13 5 9v11l2-2 2 2 2-2 2 2 2-2 2 2V9c0-3.87-3.13-7-7-7z"
-            fill="var(--gf-primary)"/>
-      <circle cx="9" cy="10" r="1.5" fill="white"/>
-      <circle cx="15" cy="10" r="1.5" fill="white"/>
+    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3C8.13 3 5 6.13 5 10v10l2-1.8 2 1.8 3-2.2 3 2.2 2-1.8 2 1.8V10c0-3.87-3.13-7-7-7Z"/>
+      <circle cx="9.5" cy="10.5" r="1" fill="currentColor" stroke="none"/>
+      <circle cx="14.5" cy="10.5" r="1" fill="currentColor" stroke="none"/>
     </svg>`;
 
   static readonly EMAIL = `
-    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs><linearGradient id="glEG" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="var(--gf-cyan)"/><stop offset="100%" stop-color="var(--gf-violet)"/>
-      </linearGradient></defs>
-      <rect x="3" y="5" width="18" height="14" rx="3" fill="url(#glEG)"/>
-      <path d="M3 8l9 5 9-5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="16" rx="2.5"/>
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
     </svg>`;
 
   static readonly PASSWORD = `
-    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs><linearGradient id="glKG" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="var(--gf-yellow)"/><stop offset="50%" stop-color="var(--gf-coral)"/>
-        <stop offset="100%" stop-color="var(--gf-magenta)"/>
-      </linearGradient></defs>
-      <circle cx="8" cy="15" r="5" fill="url(#glKG)"/>
-      <path d="M12 12l8-8M18 6l2 2M20 4l2 2" stroke="url(#glKG)"
-            stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="8" cy="15" r="2" fill="white" fill-opacity="0.35"/>
+    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="10" width="18" height="11" rx="2.5"/>
+      <path d="M7 10V7a5 5 0 0 1 10 0v3"/>
+      <circle cx="12" cy="15.5" r="1" fill="currentColor" stroke="none"/>
     </svg>`;
 
   static readonly OTP = `
-    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs><linearGradient id="glOG" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="var(--gf-mint)"/><stop offset="100%" stop-color="var(--gf-cyan)"/>
-      </linearGradient></defs>
-      <rect x="3.2" y="4.5" width="17.6" height="15" rx="3.2" fill="url(#glOG)"/>
-      <path d="M6.2 8h11.6" stroke="white" stroke-width="1.35" stroke-linecap="round" opacity=".75"/>
-      <circle cx="7.5" cy="12.2" r="1.15" fill="white"/><circle cx="12" cy="12.2" r="1.15" fill="white"/><circle cx="16.5" cy="12.2" r="1.15" fill="white"/>
-      <path d="M7.5 15.8h9" stroke="white" stroke-width="1.35" stroke-linecap="round" opacity=".82"/>
+    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="4" x2="20" y1="9" y2="9"/>
+      <line x1="4" x2="20" y1="15" y2="15"/>
+      <line x1="10" x2="8" y1="3" y2="21"/>
+      <line x1="16" x2="14" y1="3" y2="21"/>
     </svg>`;
 
   static readonly USER = `
-    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs><linearGradient id="glUG" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="var(--gf-violet)"/><stop offset="100%" stop-color="var(--gf-magenta)"/>
-      </linearGradient></defs>
-      <circle cx="12" cy="8" r="5" fill="url(#glUG)"/>
-      <path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8" fill="url(#glUG)"/>
+    <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4.5"/>
+      <path d="M20 20.5a8 8 0 0 0-16 0"/>
     </svg>`;
 
   static readonly SUCCESS = `
@@ -168,7 +165,7 @@ class GhostLabelIcons {
   static readonly ERROR = `
     <svg class="ghost-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="10" fill="var(--gf-coral)"/>
-      <path d="M15 9l-6 6M9 9l6 6" stroke="var(--gf-ink)" stroke-width="2"
+      <path d="M15 9l-6 6M9 9l6 6" stroke="#ffffff" stroke-width="2"
             stroke-linecap="round"/>
     </svg>`;
 
@@ -303,6 +300,12 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
   private stateResetTimer: ReturnType<typeof setTimeout> | null = null;
   private _scrollTimeout: ReturnType<typeof setTimeout> | null = null;
   private _inputChangeTimeout: ReturnType<typeof setTimeout> | null = null;
+  private _enterRafId: number | null = null;
+  private _exitTimeout: ReturnType<typeof setTimeout> | null = null;
+  private _onClickAction: ((e: MouseEvent) => void) | null = null;
+  private _onKeyDownAction: ((e: KeyboardEvent) => void) | null = null;
+  private _onMouseEnter: () => void;
+  private _onFocus: () => void;
 
   // ── Bound methods ────────────────────────────────────────
   private _onScroll: () => void;
@@ -310,9 +313,12 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
 
   constructor() {
     super();
-    this.root = this.attachShadow({ mode: 'open' });
-    this.addEventListener('mouseenter', () => this.positionTooltip());
-    this.addEventListener('focus', () => this.positionTooltip());
+    // Closed Shadow DOM prevents host-page scripts from mutating internal DOM/listeners.
+    this.root = this.attachShadow({ mode: 'closed' });
+    this._onMouseEnter = () => this.positionTooltip();
+    this._onFocus = () => this.positionTooltip();
+    this.addEventListener('mouseenter', this._onMouseEnter);
+    this.addEventListener('focus', this._onFocus);
 
     // Pre-bind for efficient listener add/remove
     this._onScroll = this.schedulePositionUpdateThrottled.bind(this);
@@ -329,7 +335,8 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
 
     // Entry animation
     this.classList.add('gl-entering');
-    requestAnimationFrame(() => {
+    this._enterRafId = requestAnimationFrame(() => {
+      this._enterRafId = null;
       this.classList.remove('gl-entering');
     });
 
@@ -364,61 +371,70 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
     this.updateIcon();
     this.updateTooltip();
 
-    // ── Click handler ─────────────────────────────────────
-    this.addEventListener('click', (e) => {
+    // ── Click handler (require genuine user activation) ───
+    this._onClickAction = (e: MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
-      if (this.currentState === 'loading') {
+      if (!e.isTrusted || this.currentState === 'loading') {
         return;
       }
       onClick();
-    });
+    };
+    this.addEventListener('click', this._onClickAction);
 
     // Keyboard support
     this.setAttribute('tabindex', '0');
     this.setAttribute('role', 'button');
     this.setAttribute('aria-label', getFieldTooltip(this.fieldType));
 
-    this.addEventListener('keydown', (e) => {
+    this._onKeyDownAction = (e: KeyboardEvent) => {
+      if (!e.isTrusted) {
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (this.currentState !== 'loading') {
           onClick();
         }
       }
-    });
+    };
+    this.addEventListener('keydown', this._onKeyDownAction);
 
     // ── Observers ─────────────────────────────────────────
 
     // Resize observer on the input (Shared)
-    if (!sharedResizeObserver) {
-      sharedResizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          const updateFn = ghostLabelObserveMap.get(entry.target);
-          if (updateFn) {
-            updateFn();
+    if (typeof ResizeObserver !== 'undefined') {
+      if (!sharedResizeObserver) {
+        sharedResizeObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const updateFn = ghostLabelObserveMap.get(entry.target);
+            if (updateFn) {
+              updateFn();
+            }
           }
-        }
-      });
+        });
+      }
+      ghostLabelObserveMap.set(input, () => this.schedulePositionUpdate());
+      sharedResizeObserver.observe(input);
     }
-    ghostLabelObserveMap.set(input, () => this.schedulePositionUpdate());
-    sharedResizeObserver.observe(input);
 
     // Intersection observer — only update when input is visible in viewport
-    this.intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        const visible = entry?.isIntersecting ?? true;
-        if (visible) {
-          this.style.display = 'block';
-          this.schedulePositionUpdate();
-        } else {
-          this.style.display = 'none';
-        }
-      },
-      { threshold: 0.1 }
-    );
-    this.intersectionObserver.observe(input);
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          const visible = entry?.isIntersecting ?? true;
+          if (visible) {
+            this.style.display = 'block';
+            this.schedulePositionUpdate();
+          } else {
+            this.style.display = 'none';
+          }
+        },
+        { threshold: 0.1 }
+      );
+      this.intersectionObserver.observe(input);
+    }
 
     // Mutation observer on the input — detect type/disabled/style changes
     this.inputObserver = new MutationObserver(() => {
@@ -549,7 +565,13 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
    */
   animateExit(): void {
     this.classList.add('gl-exiting');
-    setTimeout(() => this.remove(), 200);
+    if (this._exitTimeout) {
+      clearTimeout(this._exitTimeout);
+    }
+    this._exitTimeout = setTimeout(() => {
+      this._exitTimeout = null;
+      this.remove();
+    }, 200);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -559,8 +581,7 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
   private render(): void {
     this.root.replaceChildren();
     // Apply styles via adoptedStyleSheets where possible (CSP-safe)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ('adoptedStyleSheets' in (document as any)) {
+    if ('adoptedStyleSheets' in document && typeof CSSStyleSheet !== 'undefined') {
       if (!sharedStyleSheet) {
         sharedStyleSheet = new CSSStyleSheet();
         sharedStyleSheet.replaceSync(STYLES);
@@ -727,6 +748,16 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
       this.positionRafId = null;
     }
 
+    if (this._enterRafId !== null) {
+      cancelAnimationFrame(this._enterRafId);
+      this._enterRafId = null;
+    }
+
+    if (this._exitTimeout) {
+      clearTimeout(this._exitTimeout);
+      this._exitTimeout = null;
+    }
+
     if (this.stateResetTimer) {
       clearTimeout(this.stateResetTimer);
       this.stateResetTimer = null;
@@ -736,6 +767,24 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
       clearTimeout(this._inputChangeTimeout);
       this._inputChangeTimeout = null;
     }
+
+    if (this._scrollTimeout) {
+      clearTimeout(this._scrollTimeout);
+      this._scrollTimeout = null;
+    }
+
+    if (this._onClickAction) {
+      this.removeEventListener('click', this._onClickAction);
+      this._onClickAction = null;
+    }
+
+    if (this._onKeyDownAction) {
+      this.removeEventListener('keydown', this._onKeyDownAction);
+      this._onKeyDownAction = null;
+    }
+
+    this.removeEventListener('mouseenter', this._onMouseEnter);
+    this.removeEventListener('focus', this._onFocus);
 
     if (this.inputElement) {
       this.inputElement.removeEventListener('input', this._onInputChange);
@@ -762,7 +811,7 @@ if (typeof customElements !== 'undefined' && customElements && !customElements.g
     }
   } catch (e) {
     // Silently ignore if already defined in another context
-    // eslint-disable-next-line no-console
+
     console.debug('[GhostFill] GhostLabel registration skipped:', e);
   }
 }

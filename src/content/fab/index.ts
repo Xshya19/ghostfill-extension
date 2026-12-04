@@ -16,6 +16,7 @@
  */
 
 import { getDeepActiveElement } from '../../utils/core';
+import { subscribeSpaNavigation } from '../navigationWatcher';
 import { FabAnchor, type FabHideReason, type PlacementResult } from './fabAnchor';
 import { HostPolicyStore, createChromeStorageAdapter } from './fabHostPolicy';
 import type { GateDecision, GateOptions } from './fabTypes';
@@ -34,6 +35,8 @@ export interface SmartFabPresenterOptions {
   readonly onHide: (cause: FabHideCause, decision?: GateDecision) => void;
   /** Optional: log every decision while debugging. */
   readonly onDecision?: (decision: GateDecision, field: HTMLElement | null) => void;
+  /** Optional Escape hook: return `true` to consume Escape (e.g. close an open menu) without dismissing/penalizing the host. */
+  readonly onEscapeBeforeDismiss?: () => boolean;
   readonly policy?: HostPolicyStore | null;
   readonly focusDebounceMs?: number;
   readonly blurGraceMs?: number;
@@ -113,7 +116,14 @@ export class SmartFabPresenter {
     });
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && (this.field || this.focusTimer !== null)) {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+      if (this.field || this.focusTimer !== null) {
+        if (this.options.onEscapeBeforeDismiss?.()) {
+          event.preventDefault();
+          return;
+        }
         this.dismiss();
       }
     };
@@ -349,43 +359,7 @@ export class SmartFabPresenter {
  * survived client-side navigations and ended up floating over the next screen.
  */
 export function onRouteChange(callback: () => void): () => void {
-  let lastHref = location.href;
-  const fire = (): void => {
-    if (location.href === lastHref) {
-      return;
-    }
-    lastHref = location.href;
-    callback();
-  };
-
-  const history = window.history;
-  const originalPush = history.pushState;
-  const originalReplace = history.replaceState;
-
-  history.pushState = function patchedPushState(
-    this: History,
-    ...args: Parameters<History['pushState']>
-  ): void {
-    originalPush.apply(this, args);
-    fire();
-  };
-  history.replaceState = function patchedReplaceState(
-    this: History,
-    ...args: Parameters<History['replaceState']>
-  ): void {
-    originalReplace.apply(this, args);
-    fire();
-  };
-
-  window.addEventListener('popstate', fire);
-  window.addEventListener('hashchange', fire);
-
-  return () => {
-    history.pushState = originalPush;
-    history.replaceState = originalReplace;
-    window.removeEventListener('popstate', fire);
-    window.removeEventListener('hashchange', fire);
-  };
+  return subscribeSpaNavigation(callback);
 }
 
 export { FabAnchor } from './fabAnchor';

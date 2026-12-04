@@ -1057,7 +1057,7 @@ class EmailServiceAggregator {
 
       // Wrap error with context before throwing
       const wrappedError = new Error(`Inbox check failed for ${account.service}: ${errorMsg}`);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
       (wrappedError as any).originalError = error;
       throw wrappedError;
     }

@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 /**
  * Consolidated Logger Utility - GhostFill
  *

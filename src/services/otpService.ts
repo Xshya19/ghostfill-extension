@@ -8,6 +8,7 @@ import { encrypt, decrypt } from '../utils/encryption';
 import { createLogger } from '../utils/logger';
 import { sanitizeText } from '../utils/sanitization.core';
 import { assessEmailDecision } from './emailDecisionEngine';
+import { initGhostNetWasm } from './extraction/ghostNet';
 import { extractAll } from './intelligentExtractor';
 import { storageService } from './storageService';
 import type {
@@ -68,7 +69,11 @@ class SmartDetectionService {
   private readonly CACHE_TTL = 2 * 60 * 1000;
   private readonly CACHE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
   private readonly L1_CACHE_LIMIT = 64;
+  private readonly SESSION_CACHE_KEY_NAME = 'smart_det_session_key';
+  private readonly MAX_BURNED_DOMAINS = 100;
   private cacheKey: CryptoKey | null = null;
+  private cacheKeyPromise: Promise<CryptoKey | null> | null = null;
+  private burnCodeQueue: Promise<void> = Promise.resolve();
   private lastCacheCleanupAt = 0;
   private cacheCleanupPromise: Promise<void> | null = null;
   private l1Cache = new Map<string, { result: DetectionResult; expiresAt: number }>();
@@ -76,20 +81,79 @@ class SmartDetectionService {
   constructor() {
     log.info(`👻 GhostFill Intelligence Engine Initializing...`);
     void this.initializeCacheEncryption();
+    if (typeof chrome !== 'undefined' && typeof chrome.runtime?.getURL === 'function') {
+      void initGhostNetWasm().then((ok) => {
+        if (ok) {
+          log.info('⚡ GhostNet Rust/Wasm SIMD128 engine active');
+        } else {
+          log.debug('GhostNet Rust/Wasm unavailable; using JS inference fallback');
+        }
+      });
+    }
     this.installCleanupHook();
   }
 
-  private async initializeCacheEncryption(): Promise<void> {
-    this.l1Cache.clear();
-    try {
-      this.cacheKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-        'encrypt',
-        'decrypt',
-      ]);
-      log.debug('Cache encryption key initialized in memory only');
-    } catch (error) {
-      log.error('Failed to initialize cache encryption', error);
+  private async initializeCacheEncryption(): Promise<CryptoKey | null> {
+    if (this.cacheKey) {
+      return this.cacheKey;
     }
+    if (this.cacheKeyPromise) {
+      return this.cacheKeyPromise;
+    }
+
+    this.cacheKeyPromise = (async () => {
+      try {
+        // Persist/reuse key in chrome.storage.session so det_v2_* entries survive
+        // MV3 service-worker idle restarts within the same browser session.
+        if (typeof chrome !== 'undefined' && chrome.storage?.session) {
+          try {
+            const stored = await chrome.storage.session.get(this.SESSION_CACHE_KEY_NAME);
+            const rawBytes = stored?.[this.SESSION_CACHE_KEY_NAME];
+            if (Array.isArray(rawBytes) && rawBytes.length === 32) {
+              const imported = await crypto.subtle.importKey(
+                'raw',
+                new Uint8Array(rawBytes),
+                { name: 'AES-GCM', length: 256 },
+                true,
+                ['encrypt', 'decrypt']
+              );
+              this.cacheKey = imported;
+              log.debug('Restored cache encryption key from session storage');
+              return imported;
+            }
+          } catch {
+            // Fall through to generating a fresh key.
+          }
+        }
+
+        const generated = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+          'encrypt',
+          'decrypt',
+        ]);
+        this.cacheKey = generated;
+
+        if (typeof chrome !== 'undefined' && chrome.storage?.session) {
+          try {
+            const raw = await crypto.subtle.exportKey('raw', generated);
+            await chrome.storage.session.set({
+              [this.SESSION_CACHE_KEY_NAME]: Array.from(new Uint8Array(raw)),
+            });
+          } catch {
+            // Ephemeral in-memory key remains usable for the active worker lifetime.
+          }
+        }
+
+        log.debug('Cache encryption key initialized');
+        return generated;
+      } catch (error) {
+        log.error('Failed to initialize cache encryption', error);
+        return null;
+      } finally {
+        this.cacheKeyPromise = null;
+      }
+    })();
+
+    return this.cacheKeyPromise;
   }
 
   private installCleanupHook(): void {
@@ -125,7 +189,7 @@ class SmartDetectionService {
         const now = Date.now();
 
         for (const [key, value] of Object.entries(allData)) {
-          if (key.startsWith('det_')) {
+          if (key.startsWith('det_v')) {
             const entry = value as EncryptedCacheEntry | undefined;
             if (entry && now - entry.timestamp > entry.ttl) {
               await chrome.storage.session.remove(key);
@@ -141,8 +205,12 @@ class SmartDetectionService {
 
   private destroyCache(): void {
     this.cacheCleanupPromise = null;
+    this.cacheKeyPromise = null;
     this.cacheKey = null;
     this.l1Cache.clear();
+    if (typeof chrome !== 'undefined' && chrome.storage?.session) {
+      void chrome.storage.session.remove(this.SESSION_CACHE_KEY_NAME).catch(() => {});
+    }
     log.debug('Cache destroyed');
   }
 
@@ -333,14 +401,30 @@ class SmartDetectionService {
     if (!code || !domain) {
       return;
     }
-    const allBurned = (await storageService.get('burnedCodes')) ?? {};
-    const normalized = code.toUpperCase();
-    const domainList = allBurned[domain] ?? [];
-    if (!domainList.includes(normalized)) {
+    const run = async (): Promise<void> => {
+      const allBurned = { ...((await storageService.get('burnedCodes')) ?? {}) };
+      const normalized = code.toUpperCase();
+      const domainList = allBurned[domain] ?? [];
+      if (domainList.includes(normalized)) {
+        return;
+      }
       const updatedList = [...domainList, normalized].slice(-10);
-      await storageService.set('burnedCodes', { ...allBurned, [domain]: updatedList });
+      // Maintain insertion-order recency and cap domains to bound storage usage.
+      delete allBurned[domain];
+      allBurned[domain] = updatedList;
+      const keys = Object.keys(allBurned);
+      if (keys.length > this.MAX_BURNED_DOMAINS) {
+        for (const oldest of keys.slice(0, keys.length - this.MAX_BURNED_DOMAINS)) {
+          delete allBurned[oldest];
+        }
+      }
+      await storageService.set('burnedCodes', allBurned);
       log.info(`🔥 Burned rejected code for ${domain}`, { code: normalized });
-    }
+    };
+
+    const next = this.burnCodeQueue.then(run, run);
+    this.burnCodeQueue = next.catch(() => {});
+    return next;
   }
 
   async getBurnedCodes(domain: string): Promise<string[]> {
@@ -403,14 +487,15 @@ class SmartDetectionService {
           return null;
         }
 
-        if (!this.cacheKey) {
+        const cacheKey = await this.initializeCacheEncryption();
+        if (!cacheKey) {
           log.warn('Cache key not initialized, cannot decrypt');
           return null;
         }
 
         const decryptedResult = await decrypt<DetectionResult>(
           encryptedEntry.encryptedData,
-          this.cacheKey
+          cacheKey
         );
 
         if (
@@ -439,7 +524,8 @@ class SmartDetectionService {
   private async cacheResult(key: string, result: DetectionResult): Promise<void> {
     if (typeof chrome !== 'undefined' && chrome.storage?.session) {
       try {
-        if (!this.cacheKey) {
+        const cacheKey = await this.initializeCacheEncryption();
+        if (!cacheKey) {
           log.warn('Cache key not initialized, skipping cache write');
           return;
         }
@@ -458,7 +544,7 @@ class SmartDetectionService {
           index.push(key);
         }
 
-        const encryptedData = await encrypt(result, this.cacheKey);
+        const encryptedData = await encrypt(result, cacheKey);
 
         const encryptedEntry: EncryptedCacheEntry = {
           encryptedData,

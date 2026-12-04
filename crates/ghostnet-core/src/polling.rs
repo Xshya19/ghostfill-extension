@@ -102,3 +102,9 @@ impl AdaptivePollingCore {
         self.consecutive_failures
     }
 }
+
+impl Default for AdaptivePollingCore {
+    fn default() -> Self {
+        Self::new()
+    }
+}

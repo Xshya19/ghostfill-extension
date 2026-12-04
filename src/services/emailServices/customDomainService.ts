@@ -57,6 +57,8 @@ export class CustomDomainService implements IEmailProvider {
       throw new Error('Custom domain not configured');
     }
 
+    await this.checkRateLimit();
+
     const prefix = generateHumanLikeUsername();
     // If the user provided an endpoint for generation, use it
     // Otherwise, simply assume catch-all routing
@@ -82,9 +84,7 @@ export class CustomDomainService implements IEmailProvider {
         const response = await fetchWithTimeout(generationUrl.toString(), fetchInit);
 
         if (!response.ok) {
-          const details = await response.text().catch(() => '');
-          const suffix = details ? `: ${details.slice(0, 200)}` : '';
-          throw new Error(`Custom domain registration failed (${response.status})${suffix}`);
+          throw new Error(`Custom domain registration failed (${response.status})`);
         }
       }
     } catch (error) {
@@ -94,6 +94,8 @@ export class CustomDomainService implements IEmailProvider {
       throw registrationError;
     }
 
+    // Never persist the session API key into EmailAccount storage;
+    // getMessages() reads the live key from SessionSecrets via getApiConfig().
     return {
       fullEmail,
       domain: config.domain,
@@ -102,7 +104,6 @@ export class CustomDomainService implements IEmailProvider {
       service: 'custom' as const,
       createdAt: Date.now(),
       expiresAt: Date.now() + 24 * 60 * 60 * 1000 * 365,
-      ...(config.apiKey && { token: config.apiKey }),
     } as EmailAccount;
   }
 
@@ -125,7 +126,8 @@ export class CustomDomainService implements IEmailProvider {
       return [];
     }
 
-    if (account.token && account.token.length > 512) {
+    const activeToken = config.apiKey ?? account.token;
+    if (activeToken && activeToken.length > 512) {
       log.warn('API Key exceeds safe length criteria.');
       return [];
     }
@@ -140,8 +142,8 @@ export class CustomDomainService implements IEmailProvider {
       url.searchParams.set('email', account.fullEmail);
 
       const headers: Record<string, string> = { Accept: 'application/json' };
-      if (account.token) {
-        headers['Authorization'] = `Bearer ${account.token}`;
+      if (activeToken) {
+        headers['Authorization'] = `Bearer ${activeToken}`;
       }
 
       const t0 = performance.now();

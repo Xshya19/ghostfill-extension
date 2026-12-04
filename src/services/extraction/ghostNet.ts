@@ -34,6 +34,11 @@ import {
   type GhostNetWeightsBundle,
   type QuantizedMatrixSpec,
 } from './ghostNetWeights';
+import initWasm, {
+  GhostNetWasmEngine,
+  initSync as initWasmSync,
+  type InitInput,
+} from './wasm/ghostnet_core';
 
 export interface DecodedMatrix {
   rows: number;
@@ -184,6 +189,8 @@ export function decodeGhostNetBundle(bundle: GhostNetWeightsBundle): DecodedGhos
 }
 
 let cachedDefaultNet: DecodedGhostNet | null = null;
+let wasmEngine: GhostNetWasmEngine | null = null;
+let wasmInitPromise: Promise<boolean> | null = null;
 
 function getDefaultNet(): DecodedGhostNet {
   if (!cachedDefaultNet) {
@@ -192,8 +199,120 @@ function getDefaultNet(): DecodedGhostNet {
   return cachedDefaultNet;
 }
 
+function buildWasmEngine(net: DecodedGhostNet): GhostNetWasmEngine {
+  return new GhostNetWasmEngine(
+    net.temperatures.intent,
+    net.temperatures.otp,
+    net.temperatures.link,
+    net.temperatures.action,
+    net.tokenEmb.weights,
+    net.zoneEmb,
+    net.codeCharEmb.weights,
+    net.dwK3,
+    net.dwK5Dil2,
+    net.pwGlu.weights,
+    net.pwGlu.bias,
+    net.norm1Gamma,
+    net.qkvProj.weights,
+    net.qkvProj.bias,
+    net.relPosBias,
+    net.outProj.weights,
+    net.outProj.bias,
+    net.norm2Gamma,
+    net.ffnW1.weights,
+    net.ffnW1.bias,
+    net.ffnW2.weights,
+    net.ffnW2.bias,
+    net.norm3Gamma,
+    net.poolProj.weights,
+    net.poolProj.bias,
+    net.intentHead.weights,
+    net.intentHead.bias,
+    net.otpCrossQuery.weights,
+    net.otpCrossQuery.bias,
+    net.otpSpanProj.weights,
+    net.otpSpanProj.bias,
+    net.otpSetInteract.weights,
+    net.otpSetInteract.bias,
+    net.otpScoreHead.weights,
+    net.otpScoreHead.bias,
+    net.otpNullProj.weights,
+    net.otpNullProj.bias,
+    net.otpNullScore.weights,
+    net.otpNullScore.bias,
+    net.linkCrossQuery.weights,
+    net.linkCrossQuery.bias,
+    net.linkSpanProj.weights,
+    net.linkSpanProj.bias,
+    net.linkSetInteract.weights,
+    net.linkSetInteract.bias,
+    net.linkScoreHead.weights,
+    net.linkScoreHead.bias,
+    net.linkNullProj.weights,
+    net.linkNullProj.bias,
+    net.linkNullScore.weights,
+    net.linkNullScore.bias,
+    net.actionW1.weights,
+    net.actionW1.bias,
+    net.actionW2.weights,
+    net.actionW2.bias
+  );
+}
+
+/**
+ * Initialize the Rust/Wasm SIMD128 GhostNet backend asynchronously.
+ * Safe to call multiple times; falls back gracefully to JS if unavailable.
+ */
+export function initGhostNetWasm(moduleOrPath?: InitInput): Promise<boolean> {
+  if (wasmEngine) {
+    return Promise.resolve(true);
+  }
+  if (!wasmInitPromise) {
+    wasmInitPromise = (async () => {
+      try {
+        const target =
+          moduleOrPath ??
+          (typeof chrome !== 'undefined' && chrome.runtime?.getURL
+            ? chrome.runtime.getURL('ghostnet_core_bg.wasm')
+            : undefined);
+        await initWasm(target ? { module_or_path: target } : undefined);
+        if (!wasmEngine) {
+          wasmEngine = buildWasmEngine(getDefaultNet());
+        }
+        return true;
+      } catch {
+        // Clear cached rejection so transient failures can recover on retry.
+        wasmInitPromise = null;
+        return false;
+      }
+    })();
+  }
+  return wasmInitPromise;
+}
+
+/**
+ * Initialize the Rust/Wasm SIMD128 GhostNet backend synchronously (Node.js / tests).
+ */
+export function initGhostNetWasmSync(wasmBytes: BufferSource | WebAssembly.Module): boolean {
+  if (wasmEngine) {
+    return true;
+  }
+  initWasmSync({ module: wasmBytes });
+  wasmEngine = buildWasmEngine(getDefaultNet());
+  return true;
+}
+
+export function isGhostNetWasmActive(): boolean {
+  return wasmEngine !== null;
+}
+
 export function resetGhostNetCache(): void {
   cachedDefaultNet = null;
+  if (wasmEngine) {
+    wasmEngine.free();
+    wasmEngine = null;
+  }
+  wasmInitPromise = null;
 }
 
 function gelu(x: number): number {
@@ -561,6 +680,330 @@ function checkOriginBound(
   return hostMatchesExpectation(link.host, hosts);
 }
 
+const WASM_SCRATCH = {
+  intentProbs: new Float32Array(INTENT_CLASSES.length),
+  otpProbs: new Float32Array(17),
+  linkProbs: new Float32Array(15),
+  actionProbs: new Float32Array(ACTION_CLASSES.length),
+  posFlat: new Uint16Array(16 * 16),
+  posOffsets: new Uint16Array(17),
+  morphIds: new Uint16Array(16 * 4),
+  otpGeoms: new Float32Array(16 * 20),
+  urlToksFlat: new Uint16Array(14 * 32 * 4),
+  urlTokOffsets: new Uint16Array(15),
+  linkGeoms: new Float32Array(14 * 16),
+  actionMeta: new Float32Array(28),
+};
+
+function runGhostNetViaWasm(
+  engine: GhostNetWasmEngine,
+  net: DecodedGhostNet,
+  doc: CompiledEmailDocument,
+  options: GhostNetRunOptions,
+  t0: number
+): GhostNetResult {
+  const otpCandidates = doc.codeCandidates.slice(0, 16);
+  const eligibleLinks = doc.linkCandidates.filter((l) => !l.gate.hardReject).slice(0, 14);
+  const seq = tokenizeEmailDocument(doc, net.vocabMap, eligibleLinks);
+  const L = seq.seqLen;
+
+  // 1-3. Embedding + Conv/GLU + 4-Head Self-Attention + FFN + Intent Head in Rust/Wasm
+  engine.encode_and_intent(seq.vocabIds, seq.charIds, seq.zoneIds, L, WASM_SCRATCH.intentProbs);
+
+  const intentProbs = {} as Record<GhostNetIntentClass, number>;
+  let bestIntentIdx = 0;
+  let bestIntentProb = -1;
+  for (let i = 0; i < INTENT_CLASSES.length; i++) {
+    const p = WASM_SCRATCH.intentProbs[i]!;
+    intentProbs[INTENT_CLASSES[i]!] = p;
+    if (p > bestIntentProb) {
+      bestIntentProb = p;
+      bestIntentIdx = i;
+    }
+  }
+  const intent = INTENT_CLASSES[bestIntentIdx]!;
+
+  // 4. Tower 2A: OTP Pointer in Rust/Wasm
+  const K = otpCandidates.length;
+  let otpRanking: Array<{ candidate: DocumentCodeCandidate; probability: number }> = [];
+  let nullOtpProb = 1;
+  let bestOtp: { candidate: DocumentCodeCandidate; probability: number } | null = null;
+  let otpMargin = 0;
+
+  if (K > 0) {
+    let posCursor = 0;
+    WASM_SCRATCH.posOffsets[0] = 0;
+    for (let i = 0; i < K; i++) {
+      const cand = otpCandidates[i]!;
+      const posList = seq.codePositions[i] ?? [Math.min(L - 1, 1)];
+      for (let p = 0; p < posList.length && posCursor < WASM_SCRATCH.posFlat.length; p++) {
+        WASM_SCRATCH.posFlat[posCursor++] = posList[p]!;
+      }
+      WASM_SCRATCH.posOffsets[i + 1] = posCursor;
+
+      const [m0, m1, m2, m3] = extractCodeMorphCharIds(cand.code);
+      WASM_SCRATCH.morphIds[i * 4] = m0;
+      WASM_SCRATCH.morphIds[i * 4 + 1] = m1;
+      WASM_SCRATCH.morphIds[i * 4 + 2] = m2;
+      WASM_SCRATCH.morphIds[i * 4 + 3] = m3;
+
+      const geom = extractCodeStructuralGeometry(
+        cand,
+        doc,
+        options.providerOtpLength,
+        options.pageExpectation
+      );
+      WASM_SCRATCH.otpGeoms.set(geom, i * 20);
+    }
+
+    engine.score_otp_candidates(
+      K,
+      WASM_SCRATCH.posFlat,
+      WASM_SCRATCH.posOffsets,
+      WASM_SCRATCH.morphIds,
+      WASM_SCRATCH.otpGeoms,
+      WASM_SCRATCH.otpProbs
+    );
+
+    nullOtpProb = WASM_SCRATCH.otpProbs[K]!;
+    let bestIdx = -1;
+    let bestP = -1;
+    let runnerUpP = -1;
+    for (let i = 0; i < K; i++) {
+      const p = WASM_SCRATCH.otpProbs[i]!;
+      if (p > bestP) {
+        runnerUpP = bestP;
+        bestP = p;
+        bestIdx = i;
+      } else if (p > runnerUpP) {
+        runnerUpP = p;
+      }
+    }
+    if (bestIdx >= 0 && bestP > nullOtpProb) {
+      bestOtp = { candidate: otpCandidates[bestIdx]!, probability: bestP };
+      otpMargin = Math.max(0, bestP - Math.max(runnerUpP, nullOtpProb));
+    }
+    if (K === 1) {
+      otpRanking = bestOtp
+        ? [bestOtp]
+        : [{ candidate: otpCandidates[0]!, probability: WASM_SCRATCH.otpProbs[0]! }];
+    } else {
+      otpRanking = otpCandidates
+        .map((candidate, idx) => ({ candidate, probability: WASM_SCRATCH.otpProbs[idx]! }))
+        .sort((a, b) => b.probability - a.probability);
+    }
+  }
+
+  // 5. Tower 2B: Link Pointer in Rust/Wasm
+  const M = eligibleLinks.length;
+  let linkRanking: Array<{ candidate: DocumentLinkCandidate; probability: number }> = [];
+  let nullLinkProb = 1;
+  let bestLink: { candidate: DocumentLinkCandidate; probability: number } | null = null;
+  let linkMargin = 0;
+  let ambiguousDualLinks = false;
+
+  if (M > 0) {
+    const bestCodeStr = bestOtp?.candidate.code ?? null;
+    let posCursor = 0;
+    let uCursor = 0;
+    WASM_SCRATCH.posOffsets[0] = 0;
+    WASM_SCRATCH.urlTokOffsets[0] = 0;
+
+    for (let j = 0; j < M; j++) {
+      const link = eligibleLinks[j]!;
+      const posList = seq.linkAnchorPositions[j] ?? [Math.min(L - 1, 1)];
+      for (let p = 0; p < posList.length && posCursor < WASM_SCRATCH.posFlat.length; p++) {
+        WASM_SCRATCH.posFlat[posCursor++] = posList[p]!;
+      }
+      WASM_SCRATCH.posOffsets[j + 1] = posCursor;
+
+      const urlToks = extractUrlSubwordTokens(link.url);
+      for (
+        let u = 0;
+        u < urlToks.length && uCursor + 1 < WASM_SCRATCH.urlToksFlat.length / 4;
+        u++
+      ) {
+        const ids = resolveTokenVocabAndChars(urlToks[u]!, net.vocabMap);
+        const base = uCursor * 4;
+        WASM_SCRATCH.urlToksFlat[base] = ids.vocabId;
+        WASM_SCRATCH.urlToksFlat[base + 1] = ids.c0;
+        WASM_SCRATCH.urlToksFlat[base + 2] = ids.c1;
+        WASM_SCRATCH.urlToksFlat[base + 3] = ids.c2;
+        uCursor++;
+      }
+      WASM_SCRATCH.urlTokOffsets[j + 1] = uCursor;
+
+      const geom = extractLinkStructuralGeometry(link, doc, bestCodeStr);
+      WASM_SCRATCH.linkGeoms.set(geom, j * 16);
+    }
+
+    engine.score_link_candidates(
+      M,
+      WASM_SCRATCH.posFlat,
+      WASM_SCRATCH.posOffsets,
+      WASM_SCRATCH.urlToksFlat,
+      WASM_SCRATCH.urlTokOffsets,
+      WASM_SCRATCH.linkGeoms,
+      WASM_SCRATCH.linkProbs
+    );
+
+    nullLinkProb = WASM_SCRATCH.linkProbs[M]!;
+    let bestLIdx = -1;
+    let bestLP = -1;
+    let runnerUpLP = -1;
+    for (let j = 0; j < M; j++) {
+      const p = WASM_SCRATCH.linkProbs[j]!;
+      if (p > bestLP) {
+        runnerUpLP = bestLP;
+        bestLP = p;
+        bestLIdx = j;
+      } else if (p > runnerUpLP) {
+        runnerUpLP = p;
+      }
+    }
+    if (bestLIdx >= 0 && bestLP > nullLinkProb) {
+      bestLink = { candidate: eligibleLinks[bestLIdx]!, probability: bestLP };
+      linkMargin = Math.max(0, bestLP - Math.max(runnerUpLP, nullLinkProb));
+    }
+    if (M === 1) {
+      linkRanking = bestLink
+        ? [bestLink]
+        : [{ candidate: eligibleLinks[0]!, probability: WASM_SCRATCH.linkProbs[0]! }];
+    } else {
+      linkRanking = eligibleLinks
+        .map((candidate, idx) => ({ candidate, probability: WASM_SCRATCH.linkProbs[idx]! }))
+        .sort((a, b) => b.probability - a.probability);
+    }
+    if (
+      bestLink &&
+      linkRanking.length > 1 &&
+      linkRanking[0]!.probability >= 0.3 &&
+      linkRanking[1]!.probability >= 0.25 &&
+      linkRanking[0]!.probability - linkRanking[1]!.probability < 0.14 &&
+      linkRanking[1]!.candidate.host === bestLink.candidate.host
+    ) {
+      ambiguousDualLinks = true;
+    }
+  }
+
+  // 6. Tower 3: Action Reasoner in Rust/Wasm
+  const expectedDomains = options.expectedDomains ?? [];
+  const siteHosts = [...expectedDomains];
+  if (options.originUrl) {
+    try {
+      const h = new URL(options.originUrl).hostname;
+      if (h) {
+        siteHosts.push(h);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  const hasSiteContext = siteHosts.length > 0;
+  const senderMatchesSite = Boolean(
+    doc.senderDomain &&
+    hasSiteContext &&
+    siteHosts.some((h) => sameVerificationSite(doc.senderDomain!, h))
+  );
+  const linkDomainBound = bestLink
+    ? checkOriginBound(bestLink.candidate, expectedDomains, options.originUrl)
+    : false;
+  const otpInBestLinkUrl = Boolean(
+    bestOtp &&
+    bestLink &&
+    bestLink.candidate.url.toLowerCase().includes(bestOtp.candidate.code.toLowerCase())
+  );
+  const hasIndependentOtp = Boolean(bestOtp && bestOtp.candidate.inVisibleBodyOutsideUrls);
+  const exp = options.pageExpectation;
+  const hasPageExp = Boolean(
+    exp &&
+    (exp.hasOtpInputs !== undefined ||
+      exp.expectedOtpLength !== undefined ||
+      exp.hasMagicLinkPrompt !== undefined)
+  );
+  const otpLen = bestOtp?.candidate.code.length ?? 0;
+  const otpNum = bestOtp ? /^\d+$/.test(bestOtp.candidate.code) : false;
+
+  const m = WASM_SCRATCH.actionMeta;
+  m[0] = bestOtp?.probability ?? 0;
+  m[1] = nullOtpProb;
+  m[2] = otpMargin;
+  m[3] = bestOtp?.candidate.isExplicitBodyCode ? 1 : 0;
+  m[4] = bestOtp?.candidate.inVisibleBodyOutsideUrls ? 1 : 0;
+  m[5] = bestOtp?.candidate.embeddedInEmailHandle ? 1 : 0;
+  m[6] = Math.min(1, otpLen / 10);
+  m[7] = otpNum ? 1 : 0;
+  m[8] = bestLink?.probability ?? 0;
+  m[9] = nullLinkProb;
+  m[10] = linkMargin;
+  m[11] = bestLink ? bestLink.candidate.gate.quality / 100 : 0;
+  m[12] = bestLink?.candidate.gate.structuralAutoOpen ? 1 : 0;
+  m[13] = linkDomainBound ? 1 : 0;
+  m[14] = bestOtp && bestLink ? 1 : 0;
+  m[15] = otpInBestLinkUrl ? 1 : 0;
+  m[16] = hasIndependentOtp ? 1 : 0;
+  m[17] = (options.securityScore ?? 100) / 100;
+  m[18] = options.securityRisk === 'high' ? 1 : 0;
+  m[19] = options.securityRisk === 'medium' ? 1 : 0;
+  m[20] = senderMatchesSite ? 1 : 0;
+  m[21] = hasSiteContext ? 1 : 0;
+  m[22] = ambiguousDualLinks ? 1 : 0;
+  m[23] = hasPageExp ? 1 : 0;
+  m[24] = exp?.hasOtpInputs ? 1 : 0;
+  m[25] = exp?.hasMagicLinkPrompt ? 1 : 0;
+  m[26] = exp?.expectedOtpLength && otpLen > 0 ? (exp.expectedOtpLength === otpLen ? 1 : -1) : 0;
+  m[27] =
+    exp?.expectedOtpFormat && otpLen > 0
+      ? (exp.expectedOtpFormat === 'numeric' ? otpNum : !otpNum)
+        ? 1
+        : -1
+      : 0;
+
+  engine.score_action(m, WASM_SCRATCH.actionProbs);
+
+  if (!linkDomainBound) {
+    const pOpen = WASM_SCRATCH.actionProbs[1]!;
+    const pBoth = WASM_SCRATCH.actionProbs[2]!;
+    WASM_SCRATCH.actionProbs[1] = 0;
+    WASM_SCRATCH.actionProbs[2] = 0;
+    if (bestOtp && hasIndependentOtp) {
+      WASM_SCRATCH.actionProbs[0] = WASM_SCRATCH.actionProbs[0]! + pBoth;
+      WASM_SCRATCH.actionProbs[3] = WASM_SCRATCH.actionProbs[3]! + pOpen;
+    } else {
+      WASM_SCRATCH.actionProbs[3] = WASM_SCRATCH.actionProbs[3]! + pOpen + pBoth;
+    }
+  }
+
+  const actionProbs = {} as Record<GhostNetActionClass, number>;
+  let bestActionIdx = 0;
+  let bestActionProb = -1;
+  for (let i = 0; i < ACTION_CLASSES.length; i++) {
+    const p = WASM_SCRATCH.actionProbs[i]!;
+    actionProbs[ACTION_CLASSES[i]!] = p;
+    if (p > bestActionProb) {
+      bestActionProb = p;
+      bestActionIdx = i;
+    }
+  }
+
+  return {
+    intent,
+    intentConfidence: bestIntentProb,
+    intentProbs,
+    bestOtp,
+    otpRanking,
+    nullOtpProb,
+    bestLink,
+    linkRanking,
+    nullLinkProb,
+    ambiguousDualLinks,
+    action: ACTION_CLASSES[bestActionIdx]!,
+    actionConfidence: bestActionProb,
+    actionProbs,
+    inferenceMs: performance.now() - t0,
+  };
+}
+
 export function runGhostNet(
   doc: CompiledEmailDocument,
   options: GhostNetRunOptions = {},
@@ -570,6 +1013,10 @@ export function runGhostNet(
   const net =
     predecoded ??
     (options.bundleOverride ? decodeGhostNetBundle(options.bundleOverride) : getDefaultNet());
+
+  if (wasmEngine && !options.bundleOverride && !predecoded) {
+    return runGhostNetViaWasm(wasmEngine, net, doc, options, t0);
+  }
 
   const otpCandidates = doc.codeCandidates.slice(0, 16);
   const eligibleLinks = doc.linkCandidates.filter((l) => !l.gate.hardReject).slice(0, 14);
@@ -1038,9 +1485,8 @@ export function runGhostNet(
       linkRanking.length > 1 &&
       linkRanking[0]!.probability >= 0.3 &&
       linkRanking[1]!.probability >= 0.25 &&
-      linkRanking[0]!.probability - linkRanking[1]!.probability < 0.12 &&
-      linkRanking[0]!.candidate.gate.quality >= 80 &&
-      linkRanking[1]!.candidate.gate.quality >= 80
+      linkRanking[0]!.probability - linkRanking[1]!.probability < 0.14 &&
+      linkRanking[1]!.candidate.host === bestLink.candidate.host
     ) {
       ambiguousDualLinks = true;
     }

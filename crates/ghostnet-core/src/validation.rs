@@ -1,7 +1,7 @@
 use wasm_bindgen::prelude::*;
 
 const PROMO_KEYWORDS: &[&str] = &[
-    "promo", "coupon", "discount", "voucher", "referral", "checkout", "% off", "%off"
+    "promo", "coupon", "discount", "voucher", "referral", "checkout", "% off", "%off",
 ];
 
 fn has_promo_context(text: &str) -> bool {

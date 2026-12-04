@@ -12,6 +12,7 @@ import type { GmailMessage } from '../types/email.types';
 import {
   ZOHO_REGION_DOMAINS,
   ZOHO_SCOPES,
+  fetchWithTimeout,
   getZohoOAuthBase,
   getZohoApiBase,
   type ZohoRegionDomain,
@@ -158,8 +159,9 @@ async function detectZohoRegion(token: string): Promise<ZohoRegionDomain> {
   }
   for (const region of ZOHO_REGION_DOMAINS) {
     try {
-      const resp = await fetch(`${getZohoApiBase(region)}/accounts`, {
+      const resp = await fetchWithTimeout(`${getZohoApiBase(region)}/accounts`, {
         headers: { Authorization: `Zoho-oauthtoken ${token}` },
+        timeout: 8_000,
       });
       requireCurrentAuth(generation);
       if (resp.ok) {
@@ -185,8 +187,9 @@ export interface ZohoProfile {
 }
 
 async function fetchZohoProfile(token: string, region: ZohoRegionDomain): Promise<ZohoProfile> {
-  const resp = await fetch(`${getZohoApiBase(region)}/accounts`, {
+  const resp = await fetchWithTimeout(`${getZohoApiBase(region)}/accounts`, {
     headers: { Authorization: `Zoho-oauthtoken ${token}` },
+    timeout: 15_000,
   });
   if (!resp.ok) {
     throw new Error(`Zoho accounts API error: ${resp.status}`);
@@ -360,7 +363,10 @@ export async function searchZohoInbox(alias: string, sinceMs?: number): Promise<
   });
 
   const url = `${getZohoApiBase(region)}/accounts/${accountId}/messages/search?${searchParams.toString()}`;
-  const resp = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${token}` } });
+  const resp = await fetchWithTimeout(url, {
+    headers: { Authorization: `Zoho-oauthtoken ${token}` },
+    timeout: 15_000,
+  });
   requireCurrentAuth(generation);
   if (resp.status === 401) {
     // Token dead or region wrong (e.g. user moved data centers): drop all

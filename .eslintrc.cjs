@@ -167,16 +167,29 @@ module.exports = {
         '**/tests/**',
         '**/mocks/**',
       ],
+      parserOptions: {
+        project: null,
+      },
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-unused-vars': 'off',
         'security/detect-object-injection': 'off',
+        'security/detect-non-literal-fs-filename': 'off',
         'no-console': 'off',
         '@typescript-eslint/no-floating-promises': 'off',
       },
     },
     {
-      files: ['scripts/**/*.js', '*.config.js', '*.config.ts'],
+      files: [
+        'scripts/**/*.js',
+        'scripts/**/*.cjs',
+        'scripts/**/*.ts',
+        '*.config.js',
+        '*.config.ts',
+      ],
+      parserOptions: {
+        project: null,
+      },
       rules: {
         '@typescript-eslint/no-var-requires': 'off',
         'no-console': 'off',

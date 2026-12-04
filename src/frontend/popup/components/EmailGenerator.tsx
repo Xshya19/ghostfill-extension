@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
   Copy,
@@ -146,7 +146,7 @@ const EmailGenerator: React.FC<Props> = ({
         }
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [emailAccount?.fullEmail, emailAccount?.service, emailOTPs, emailLinks]
   );
 

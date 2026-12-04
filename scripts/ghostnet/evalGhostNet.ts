@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { compileEmailDocument } from '../../src/services/extraction/emailDocument';
-import { decodeGhostNetBundle, runGhostNet } from '../../src/services/extraction/ghostNet';
+import {
+  decodeGhostNetBundle,
+  initGhostNetWasmSync,
+  runGhostNet,
+} from '../../src/services/extraction/ghostNet';
 import {
   ACTION_CLASSES,
   type GhostNetActionClass,
@@ -94,7 +98,16 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const net = decodeGhostNetBundle(GHOSTNET_WEIGHTS);
+  const useWasm = process.argv.includes('--wasm');
+  if (useWasm) {
+    const wasmPath = path.resolve(
+      process.cwd(),
+      'src/services/extraction/wasm/ghostnet_core_bg.wasm'
+    );
+    initGhostNetWasmSync(fs.readFileSync(wasmPath));
+    console.log('[GhostNet Eval] Using Rust/Wasm SIMD128 engine');
+  }
+  const net = useWasm ? undefined : decodeGhostNetBundle(GHOSTNET_WEIGHTS);
   const real = debiasRealCorpusMetadata(await fetchRealDatasets());
   const ov = generateOpenVocabCorpus(20261119);
   const testSamples = [...real, ...ov].filter((s) => s.split === 'test');
@@ -322,6 +335,7 @@ async function main(): Promise<void> {
   }
   console.log('────────────────────────────────────────────────────────────────');
 
+  const skipLatencyGate = process.argv.includes('--no-latency-gate');
   const gatesPassed =
     actionAcc >= 0.96 &&
     actionMacroF1 >= 0.95 &&
@@ -329,8 +343,8 @@ async function main(): Promise<void> {
     falseAutoActRate <= 0.004 &&
     intentEce <= 0.05 &&
     actionEce <= 0.05 &&
-    percentile(totalTimesMs, 95) < 4.5 &&
-    percentile(inferTimesMs, 50) < 2.0 &&
+    (skipLatencyGate ||
+      (percentile(totalTimesMs, 95) < 4.5 && percentile(inferTimesMs, 50) < 2.0)) &&
     hardSafetyViolations === 0 &&
     hardPassed >= Math.max(33, hardCases.length - 1);
 

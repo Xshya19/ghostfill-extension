@@ -42,6 +42,6 @@ The dependency changes from [#12](https://github.com/Xshya19/ghostfill-extension
 
 Dependabot is configured weekly and groups low-risk updates. Review each proposed update and run the relevant local checks before merging. If remote CI is re-enabled, require its results too.
 
-Application dependencies and GitHub Actions pins were checked against stable releases on October 2, 2026. Two development tools use compatible versions: ESLint 9.39.5 and TypeScript 6.0.3. The React, accessibility, and import lint plugins do not declare support for ESLint 10, and `@typescript-eslint/parser` declares TypeScript support below 6.1. Do not force incompatible peer dependencies or disable security and accessibility rules to install these majors.
+Application dependencies and GitHub Actions pins were verified alongside our local toolchain: ESLint `^8.57.1` and TypeScript `^5.3.3` remain pinned to keep React, accessibility, import, and `@typescript-eslint/parser` plugin compatibility clean. Do not force incompatible peer dependencies or disable security and accessibility rules when upgrading majors.
 
 ESLint 9 is deprecated upstream, so migrating to ESLint 10 remains a maintenance task once the plugins support it or a tested replacement is selected. Use `npm ci` to reproduce the dependency tree and `npm audit --audit-level=high` to check for current advisories.

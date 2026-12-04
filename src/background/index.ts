@@ -14,6 +14,7 @@ import { safeSendTabMessage } from '../utils/messaging';
 import { onUpdateAlarm, setupUpdateAlarm, handleUpdateNotificationClick } from './autoUpdater';
 import { dumpMenuStats } from './contextMenu';
 import {
+  ensureInitialized,
   registerInitCallbacks,
   setInitialized as guardSetInitialized,
   setActiveInitPromise as guardSetActiveInitPromise,
@@ -31,7 +32,6 @@ import {
 {
   interface GlobalWithTrustedTypes {
     trustedTypes?: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       createPolicy: (name: string, rules: any) => void;
     };
     setImmediate?: (callback: (...args: unknown[]) => void, ...args: unknown[]) => void;
@@ -61,7 +61,6 @@ import {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const g2 = globalThis as any;
   g2.setImmediate = (callback: (...args: unknown[]) => void, ...args: unknown[]) => {
     return setTimeout(callback, 0, ...args);
@@ -577,11 +576,14 @@ function installListeners(): void {
   chrome.alarms.onAlarm.addListener((alarm) => {
     // Health alarm
     if (alarm.name === CONFIG.HEALTH_ALARM) {
-      void runHealthCheck().catch((e) => log.warn('Health check error', extractMsg(e)));
+      void ensureInitialized()
+        .then(() => runHealthCheck())
+        .catch((e) => log.warn('Health check error', extractMsg(e)));
     }
     // Key rotation
     else if (alarm.name === 'encryption-key-rotation') {
-      import('../utils/encryption')
+      void ensureInitialized()
+        .then(() => import('../utils/encryption'))
         .then((m) => m.onRotationAlarm && m.onRotationAlarm(alarm))
         .catch((e) => log.warn('Rotation alarm route failed', extractMsg(e)));
     }
@@ -594,7 +596,9 @@ function installListeners(): void {
 
   // Notification click — handle update notification
   chrome.notifications.onClicked.addListener((notificationId) => {
-    handleUpdateNotificationClick(notificationId);
+    void ensureInitialized()
+      .then(() => handleUpdateNotificationClick(notificationId))
+      .catch((e) => log.warn('Notification click error', extractMsg(e)));
   });
 
   // Suspend cleanup (SECURITY FIX C12)
@@ -617,6 +621,8 @@ function installListeners(): void {
 }
 
 async function handleCommand(cmd: string): Promise<void> {
+  // Ensure encryption, storage, and command handlers are ready on cold wakeups.
+  await ensureInitialized();
   // NOTE: The `_execute_action` command (extension popup) is handled natively
   // by Chrome and never reaches this listener, so the keyboard-shortcuts
   // toggle only gates the custom commands below (generate-email,

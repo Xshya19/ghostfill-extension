@@ -1,5 +1,5 @@
 import { rootDomain } from '../../utils/core';
-import { sanitizeEmailFrom } from '../../utils/sanitization.core';
+import { sanitizeEmailFrom, stripInvisibleSmugglingChars } from '../../utils/sanitization.core';
 import { verificationSiteRoot } from '../../utils/verificationSite';
 import { hasFreshCodeSignal, normalizeUrl, stripQuotedHistory } from '../utils/extraction.utils';
 import { scoreActivationLink, type ActivationLinkVerdict } from './activationLinkGuard';
@@ -100,6 +100,241 @@ const TECH_IDENTIFIER_RE =
   /^(?:utf8|utf16|base64|sha1|sha256|sha512|md5|mp3|mp4|h264|ipv4|ipv6|http1|http2|http3|html5|css3|oauth2|es20\d{2})$/i;
 const PLAIN_URL_RE = /https?:\/\/[^\s<>"')\]}]+/gi;
 
+interface CssUnitLength {
+  value: number;
+  unit: string;
+}
+
+function normalizeCssValue(val: string | undefined): string {
+  return (val || '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s*!important\s*$/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function parseCssUnitLength(token: string): CssUnitLength | null {
+  const m = token.trim().match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))([a-z%]*)$/i);
+  if (!m) {
+    return null;
+  }
+  const value = Number.parseFloat(m[1]!);
+  if (!Number.isFinite(value)) {
+    return null;
+  }
+  return { value, unit: (m[2] || '').toLowerCase() };
+}
+
+function isZeroCssLengthOrZero(token: string): boolean {
+  const parsed = parseCssUnitLength(token);
+  return parsed !== null && parsed.value === 0;
+}
+
+function isDimCollapsed(start: CssUnitLength | null, end: CssUnitLength | null): boolean {
+  if (!start || !end) {
+    return false;
+  }
+  if (start.value === 0 && end.value === 0) {
+    return true;
+  }
+  if (start.value === 0 || end.value === 0 || start.unit === end.unit) {
+    return start.value >= end.value;
+  }
+  return false;
+}
+
+function isCollapsedClipRect(rawArgs: string): boolean {
+  const parts = rawArgs.split(/[\s,]+/).filter(Boolean);
+  if (parts.length < 4) {
+    return false;
+  }
+  const top = parseCssUnitLength(parts[0]!);
+  const right = parseCssUnitLength(parts[1]!);
+  const bottom = parseCssUnitLength(parts[2]!);
+  const left = parseCssUnitLength(parts[3]!);
+  return isDimCollapsed(top, bottom) || isDimCollapsed(left, right);
+}
+
+function isCollapsedInset(argsStr: string): boolean {
+  const beforeRound = argsStr.split(/\bround\b/i)[0]?.trim() || '';
+  const args = beforeRound
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(parseCssUnitLength);
+  if (args.length < 1 || args.some((a) => a === null)) {
+    return false;
+  }
+  const top = args[0]!;
+  const right = args[1] ?? top;
+  const bottom = args[2] ?? top;
+  const left = args[3] ?? right;
+  const asPct = (l: CssUnitLength): number | null =>
+    l.unit === '%' ? l.value : l.value === 0 ? 0 : null;
+  const topPct = asPct(top);
+  const bottomPct = asPct(bottom);
+  const leftPct = asPct(left);
+  const rightPct = asPct(right);
+  const verticalCollapsed = topPct !== null && bottomPct !== null && topPct + bottomPct >= 100;
+  const horizontalCollapsed = leftPct !== null && rightPct !== null && leftPct + rightPct >= 100;
+  return verticalCollapsed || horizontalCollapsed;
+}
+
+function extractCssFunctionArgs(val: string, fnName: string): string | null {
+  const prefix = `${fnName.toLowerCase()}(`;
+  if (!val.startsWith(prefix)) {
+    return null;
+  }
+  let depth = 0;
+  for (let i = prefix.length - 1; i < val.length; i++) {
+    const ch = val[i];
+    if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth--;
+      if (depth === 0) {
+        return val.slice(prefix.length, i).trim();
+      }
+    }
+  }
+  return null;
+}
+
+function splitTopLevelCommas(str: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '(') {
+      depth++;
+    } else if (ch === ')' && depth > 0) {
+      depth--;
+    } else if (ch === ',' && depth === 0) {
+      out.push(str.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(str.slice(start));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+function isCollapsedPolygon(argsStr: string): boolean {
+  let rawPoints = splitTopLevelCommas(argsStr);
+  if (rawPoints[0] && /^(?:nonzero|evenodd)$/i.test(rawPoints[0])) {
+    rawPoints = rawPoints.slice(1);
+  }
+  if (rawPoints.length < 3) {
+    return true;
+  }
+  const parsedPoints: Array<{ x: CssUnitLength; y: CssUnitLength }> = [];
+  for (const pt of rawPoints) {
+    const coords = pt.split(/\s+/).filter(Boolean);
+    if (coords.length < 2) {
+      return false;
+    }
+    const x = parseCssUnitLength(coords[0]!);
+    const y = parseCssUnitLength(coords[1]!);
+    if (!x || !y) {
+      return false;
+    }
+    parsedPoints.push({ x, y });
+  }
+
+  const fmt = (l: CssUnitLength) => (l.value === 0 ? '0' : `${l.value}${l.unit}`);
+  const coordKeys = new Set(parsedPoints.map((p) => `${fmt(p.x)} ${fmt(p.y)}`));
+  if (coordKeys.size < 3) {
+    return true;
+  }
+
+  const xKeys = new Set(parsedPoints.map((p) => fmt(p.x)));
+  const yKeys = new Set(parsedPoints.map((p) => fmt(p.y)));
+  if (xKeys.size <= 1 || yKeys.size <= 1) {
+    return true;
+  }
+
+  // If all non-zero coordinates share a single unit, detect collinear zero-area polygons.
+  const units = new Set<string>();
+  for (const p of parsedPoints) {
+    if (p.x.value !== 0) {
+      units.add(p.x.unit);
+    }
+    if (p.y.value !== 0) {
+      units.add(p.y.unit);
+    }
+  }
+  if (units.size <= 1) {
+    let twiceArea = 0;
+    for (let i = 0; i < parsedPoints.length; i++) {
+      const curr = parsedPoints[i]!;
+      const next = parsedPoints[(i + 1) % parsedPoints.length]!;
+      twiceArea += curr.x.value * next.y.value - next.x.value * curr.y.value;
+    }
+    if (Math.abs(twiceArea) < 1e-6) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Detect zero-area or collapsed CSS `clip-path` shapes used to conceal decoy content.
+ */
+function isCollapsedClipPath(rawVal: string | undefined): boolean {
+  const val = normalizeCssValue(rawVal);
+  if (!val || val === 'none') {
+    return false;
+  }
+
+  const insetArgs = extractCssFunctionArgs(val, 'inset');
+  if (insetArgs) {
+    return isCollapsedInset(insetArgs);
+  }
+
+  const circleArgs = extractCssFunctionArgs(val, 'circle');
+  if (circleArgs) {
+    const radiusToken = circleArgs.split(/\s+at\s+/i)[0]?.trim() || '';
+    return isZeroCssLengthOrZero(radiusToken);
+  }
+
+  const ellipseArgs = extractCssFunctionArgs(val, 'ellipse');
+  if (ellipseArgs) {
+    const radiiPart = ellipseArgs.split(/\s+at\s+/i)[0]?.trim() || '';
+    const radii = radiiPart.split(/\s+/).filter(Boolean);
+    return (
+      radii.length >= 2 && (isZeroCssLengthOrZero(radii[0]!) || isZeroCssLengthOrZero(radii[1]!))
+    );
+  }
+
+  const polygonArgs = extractCssFunctionArgs(val, 'polygon');
+  if (polygonArgs) {
+    return isCollapsedPolygon(polygonArgs);
+  }
+
+  const rectArgs = extractCssFunctionArgs(val, 'rect');
+  if (rectArgs) {
+    return isCollapsedClipRect(rectArgs);
+  }
+
+  const xywhArgs = extractCssFunctionArgs(val, 'xywh');
+  if (xywhArgs) {
+    const parts = xywhArgs.split(/[\s,]+/).filter(Boolean);
+    return (
+      parts.length >= 4 && (isZeroCssLengthOrZero(parts[2]!) || isZeroCssLengthOrZero(parts[3]!))
+    );
+  }
+
+  return false;
+}
+
+function isZeroOpacityFilter(rawVal: string | undefined): boolean {
+  const val = normalizeCssValue(rawVal);
+  if (!val) {
+    return false;
+  }
+  return /(?:^|\s)opacity\(\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)/i.test(val);
+}
+
 const HIDDEN_STYLE_TESTS: Array<
   (style: Record<string, string>, attrs: Record<string, string>) => boolean
 > = [
@@ -124,6 +359,13 @@ const HIDDEN_STYLE_TESTS: Array<
   },
   (s) => s['mso-hide'] === 'all',
   (_s, a) => a.type === 'hidden' || a['aria-hidden'] === 'true',
+  (s) => normalizeCssValue(s['content-visibility']) === 'hidden',
+  (s) => isCollapsedClipPath(s['clip-path'] || s['-webkit-clip-path']),
+  (s) => {
+    const rectArgs = extractCssFunctionArgs(normalizeCssValue(s.clip), 'rect');
+    return rectArgs ? isCollapsedClipRect(rectArgs) : false;
+  },
+  (s) => isZeroOpacityFilter(s.filter || s['-webkit-filter']),
 ];
 
 function isNodeHidden(node: DOMNode): boolean {
@@ -346,10 +588,12 @@ export function compileEmailDocument(
   senderEmail = '',
   expectedDomains: string[] = []
 ): CompiledEmailDocument {
-  const normSubject = normalizeForExtraction(subject).trim().slice(0, 500);
-  const normBody = normalizeForExtraction(body);
-  const normHtmlBody = normalizeForExtraction(htmlBody);
-  const cleanSender = sanitizeEmailFrom(senderEmail);
+  const normSubject = stripInvisibleSmugglingChars(normalizeForExtraction(subject))
+    .trim()
+    .slice(0, 500);
+  const normBody = stripInvisibleSmugglingChars(normalizeForExtraction(body));
+  const normHtmlBody = stripInvisibleSmugglingChars(normalizeForExtraction(htmlBody));
+  const cleanSender = stripInvisibleSmugglingChars(sanitizeEmailFrom(senderEmail));
   const { domain: senderDomain, root: senderRoot } = extractSenderDomain(cleanSender);
   const expectedRoots = computeRootSet(expectedDomains);
 
@@ -377,7 +621,13 @@ export function compileEmailDocument(
   const rawCodeCandidates: DocumentCodeCandidate[] = [];
   const codeSeen = new Map<string, DocumentCodeCandidate>();
 
-  const registerCode = (cand: DocumentCodeCandidate) => {
+  const registerCode = (rawCand: DocumentCodeCandidate) => {
+    const cleanCode = stripInvisibleSmugglingChars(rawCand.code);
+    const cleanRawCode = stripInvisibleSmugglingChars(rawCand.rawCode);
+    const cand =
+      cleanCode === rawCand.code && cleanRawCode === rawCand.rawCode
+        ? rawCand
+        : { ...rawCand, code: cleanCode, rawCode: cleanRawCode };
     const existing = codeSeen.get(cand.code);
     if (!existing) {
       codeSeen.set(cand.code, cand);
@@ -432,7 +682,9 @@ export function compileEmailDocument(
             if (rawHtmlUrls.length < 48) {
               rawHtmlUrls.push(href);
             }
-            const anchorText = getFlattenedText(node).replace(/\s+/g, ' ').trim();
+            const anchorText = stripInvisibleSmugglingChars(getFlattenedText(node))
+              .replace(/\s+/g, ' ')
+              .trim();
             const isCTA = isCtaAnchor(node);
             const zone = inferDomZone(node, totalLen, nextQuoted, isCTA);
             if (anchorText) {
@@ -457,7 +709,7 @@ export function compileEmailDocument(
                 allSingle = false;
                 break;
               }
-              const txt = getFlattenedText(cell).trim();
+              const txt = stripInvisibleSmugglingChars(getFlattenedText(cell)).trim();
               if (!/^[A-Za-z0-9]{1,2}$/.test(txt)) {
                 allSingle = false;
                 break;
@@ -510,7 +762,7 @@ export function compileEmailDocument(
       }
 
       // Text node
-      const rawText = (node.text || '').replace(/\s+/g, ' ');
+      const rawText = stripInvisibleSmugglingChars(node.text || '').replace(/\s+/g, ' ');
       const trimmed = rawText.trim();
       if (!trimmed) {
         return;
@@ -629,7 +881,7 @@ export function compileEmailDocument(
   const strippedPlain = stripQuotedHistory(normBody);
   const strippedHtmlFallback = visibleHtmlText
     ? stripQuotedHistory(visibleHtmlText)
-    : normHtmlBody
+    : normHtmlBody && !hasHiddenTrapNode
       ? stripQuotedHistory(stripHtmlPreserveStructure(normHtmlBody))
       : '';
   const freshHasCode =

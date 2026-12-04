@@ -44,8 +44,17 @@ describe('private custom endpoint access', () => {
     'http://example.com',
     'https://user:pass@example.com',
     'https://example.com/#secret',
+    'https://localhost/api',
+    'https://127.0.0.1/api',
+    'https://169.254.169.254/latest/meta-data',
+    'https://10.0.0.1/api',
+    'https://172.16.0.5/api',
+    'https://192.168.1.10/api',
+    'https://[::1]/api',
+    'https://service.local/api',
+    'https://metadata.internal/api',
     'bad-url',
-  ])('rejects an unsafe endpoint %s before requesting access', (endpoint) => {
+  ])('rejects an unsafe or internal endpoint %s before requesting access', (endpoint) => {
     expect(() => getCustomEndpointPermission(endpoint)).toThrow();
   });
 

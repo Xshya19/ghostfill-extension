@@ -12,6 +12,7 @@
 import { evaluateFab } from '../content/fab';
 import { IntelligenceCore } from '../intelligence/IntelligenceCore';
 import { extractFieldRecord } from '../intelligence/pageAnalyzer';
+import { isElementSafelyVisible } from './elementVisibility';
 
 const intelligence = new IntelligenceCore();
 
@@ -185,30 +186,12 @@ export function shouldDecorateFieldLegacy(input: HTMLInputElement): boolean {
     return false;
   }
 
-  try {
-    const rect = input.getBoundingClientRect();
-    if (rect.width < 30 || rect.height < 15) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-
-  try {
-    const style = window.getComputedStyle(input);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      parseFloat(style.opacity || '1') === 0
-    ) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-
-  return true;
+  return isElementSafelyVisible(input, {
+    minWidth: 30,
+    minHeight: 15,
+    opacityMin: 0.01,
+    requireConnected: false,
+  });
 }
 
 /**

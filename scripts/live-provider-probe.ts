@@ -48,7 +48,10 @@ function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
   return Promise.race([
     p.finally(() => clearTimeout(timer)),
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out after ${OP_TIMEOUT_MS}ms`)), OP_TIMEOUT_MS + 500)
+      setTimeout(
+        () => reject(new Error(`${label} timed out after ${OP_TIMEOUT_MS}ms`)),
+        OP_TIMEOUT_MS + 500
+      )
     ),
   ]);
 }
@@ -90,10 +93,7 @@ async function probeService(
     );
     result.generated = account.fullEmail;
 
-    const messages = await withTimeout(
-      emailService.checkInbox(account),
-      `${service} checkInbox`
-    );
+    const messages = await withTimeout(emailService.checkInbox(account), `${service} checkInbox`);
     result.inbox = `${messages.length} msg(s)`;
 
     // If mail arrived (unlikely on fresh inbox), verify full-body read path.
@@ -119,7 +119,11 @@ async function main(): Promise<void> {
 
   for (const service of [...HEALTHY_TIER, ...LEGACY_TIER]) {
     process.stdout.write(`probing ${service}… `);
-    const result = await probeService(emailService, service, HEALTHY_TIER.includes(service) ? 'healthy' : 'legacy');
+    const result = await probeService(
+      emailService,
+      service,
+      HEALTHY_TIER.includes(service) ? 'healthy' : 'legacy'
+    );
     results.push(result);
     console.log(result.ok ? `OK (${result.latencyMs}ms)` : `FAIL: ${result.error}`);
     // Be polite to free APIs.
@@ -146,11 +150,15 @@ async function main(): Promise<void> {
   const legacyFailed = results.filter((r) => r.tier === 'legacy' && !r.ok);
   console.log(
     `\nHealthy tier: ${HEALTHY_TIER.length - healthyFailed.length}/${HEALTHY_TIER.length} operational` +
-      (healthyFailed.length > 0 ? ` (FAILED: ${healthyFailed.map((r) => r.service).join(', ')})` : '')
+      (healthyFailed.length > 0
+        ? ` (FAILED: ${healthyFailed.map((r) => r.service).join(', ')})`
+        : '')
   );
   console.log(
     `Legacy tier: ${LEGACY_TIER.length - legacyFailed.length}/${LEGACY_TIER.length} operational` +
-      (legacyFailed.length > 0 ? ` (failed as expected-tolerant: ${legacyFailed.map((r) => r.service).join(', ')})` : '')
+      (legacyFailed.length > 0
+        ? ` (failed as expected-tolerant: ${legacyFailed.map((r) => r.service).join(', ')})`
+        : '')
   );
 
   if (healthyFailed.length > 0) {

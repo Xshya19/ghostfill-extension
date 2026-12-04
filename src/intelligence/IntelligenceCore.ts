@@ -2,6 +2,7 @@ import { storageService } from '../services/storageService';
 import { FieldType } from '../types/form.types';
 import { isValidEmail, LRUCache } from '../utils/core';
 import { createLogger } from '../utils/logger';
+import { stripInvisibleSmugglingChars } from '../utils/sanitization.core';
 
 const log = createLogger('IntelligenceCore');
 
@@ -457,8 +458,7 @@ export function normalizeText(input: string): string {
   if (cached !== undefined) {
     return cached;
   }
-  let s = input
-    .replace(/[\u200B-\u200D\u200E\u200F\uFEFF]/g, '')
+  let s = stripInvisibleSmugglingChars(input)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
     .toLowerCase();

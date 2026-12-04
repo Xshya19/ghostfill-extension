@@ -15,6 +15,7 @@ import {
   MICROSOFT_GRAPH_BASE,
   MICROSOFT_SCOPES,
   MICROSOFT_DOMAINS,
+  fetchWithTimeout,
 } from '../utils/core';
 import { getSenderSource, parseEmailIdentity } from '../utils/emailIdentity';
 import { createLogger } from '../utils/logger';
@@ -155,10 +156,11 @@ export interface MicrosoftProfile {
 }
 
 async function fetchMicrosoftProfile(token: string): Promise<MicrosoftProfile> {
-  const resp = await fetch(
+  const resp = await fetchWithTimeout(
     `${MICROSOFT_GRAPH_BASE}/me?$select=id,displayName,mail,userPrincipalName`,
     {
       headers: { Authorization: `Bearer ${token}` },
+      timeout: 15_000,
     }
   );
   if (!resp.ok) {
@@ -304,8 +306,9 @@ export async function searchMicrosoftInbox(
   // ConsistencyLevel: eventual is required by Graph for $filter over
   // collection-valued address properties (toRecipients/any). Harmless
   // where not needed; without it Graph can 400 the query.
-  const resp = await fetch(url, {
+  const resp = await fetchWithTimeout(url, {
     headers: { Authorization: `Bearer ${token}`, ConsistencyLevel: 'eventual' },
+    timeout: 15_000,
   });
   requireCurrentAuth(generation);
   if (resp.status === 401) {

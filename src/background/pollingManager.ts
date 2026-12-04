@@ -40,6 +40,7 @@ import { updateOTPMenuItem } from './contextMenu';
 import { recordDecided, recordExtracted, recordOutcome, recordReceived } from './deliveryFunnel';
 import { ensureInitialized } from './initGuard';
 import { notifyNewEmail } from './notifications';
+import { resetVerificationSession } from './sessionReset';
 import { sseManager } from './sseManager';
 import { persistWaiters, rehydrateWaiters } from './waiterStore';
 
@@ -1209,7 +1210,7 @@ let pendingEmailTypeTransition: 'disposable' | 'gmail' | null = null;
 const suppressedEmailTypeTransitions = new Map<'disposable' | 'gmail', number>();
 
 // ── Alarm handler (must be stable reference for removeListener) ──
-export const onPollingAlarm = (alarm: chrome.alarms.Alarm): void => {
+function dispatchPollingAlarm(alarm: chrome.alarms.Alarm): void {
   if (alarm.name.startsWith('sse-reconnect')) {
     log.info('⏰ SSE reconnect alarm triggered');
     void sseManager.reconnect();
@@ -1231,8 +1232,7 @@ export const onPollingAlarm = (alarm: chrome.alarms.Alarm): void => {
       return;
     case ALARM_NAMES.EMAIL_SYNC:
       log.debug('⏰ Alarm sync triggered');
-      void ensureInitialized()
-        .then(() => rehydrateWaiters(otpWaitingTabs, TIMING.STALE_TAB_MS))
+      void rehydrateWaiters(otpWaitingTabs, TIMING.STALE_TAB_MS)
         .then(async () => {
           const currentEmail = await emailService.getCurrentEmail().catch(() => null);
           const settings = await storageService.getSettings().catch(() => null);
@@ -1262,6 +1262,12 @@ export const onPollingAlarm = (alarm: chrome.alarms.Alarm): void => {
       logMetricsSnapshot();
       break;
   }
+}
+
+export const onPollingAlarm = (alarm: chrome.alarms.Alarm): void => {
+  void ensureInitialized()
+    .then(() => dispatchPollingAlarm(alarm))
+    .catch((e) => log.warn('Polling alarm initialization failed', { alarm: alarm.name, error: e }));
 };
 
 // ── Runtime message handler for link activation (Moved to messageHandler.ts) ──
@@ -2121,22 +2127,9 @@ export function suppressNextEmailTypeTransition(
 async function handleEmailTypeTransition(newType: 'disposable' | 'gmail'): Promise<void> {
   log.info(`🔄 Handling email type transition to: ${newType}`);
 
-  // 1. Clear stale OTP so old codes can't fire on the new email session
-  await otpService.clearLastOTP();
+  await resetVerificationSession(resetEmailSession);
 
-  // 2. Reset pending work; processed history is already scoped to each account
-  //    Also clears otpWaitingTabs + circuit breaker
-  await resetEmailSession();
-
-  // 3. Clear linkService activation history/queue so old links don't replay
-  linkService.clearHistory();
-
-  // 4. Clear inbox in storage so popup shows empty state immediately
-  await storageService.set('inbox', []);
-  await storageService.set('gmailInbox', []);
-  await storageService.set('gmailSyncState', {});
-
-  // 5. Update currentEmail in storage to align with the new preference
+  // Update currentEmail in storage to align with the new preference
   const nextEmail = await emailService.getCurrentEmail();
   if (nextEmail) {
     await storageService.set('currentEmail', nextEmail);
@@ -2146,20 +2139,7 @@ async function handleEmailTypeTransition(newType: 'disposable' | 'gmail'): Promi
     log.info('Removed currentEmail from storage as no account was found');
   }
 
-  // 6. Broadcast RESET_STATE to all content scripts so FAB badges clear
-  if (typeof chrome !== 'undefined' && chrome.tabs?.query) {
-    chrome.tabs.query({}, (tabs) => {
-      for (const tab of tabs) {
-        if (tab.id) {
-          chrome.tabs.sendMessage(tab.id, { action: 'RESET_STATE' }).catch(() => {
-            // Ignore
-          });
-        }
-      }
-    });
-  }
-
-  // 7. Trigger event-driven polling immediately
+  // Trigger event-driven polling immediately
   triggerEventDrivenPolling('type_change');
 }
 
@@ -2497,10 +2477,13 @@ export function startGmailAliasFastPolling(
 }
 
 // ───────────────────────────────────────────────────────────────────
-// H6: Cleanup activationTabs on tab close
+// H6: Cleanup activationTabs & fast-OTP waiters on tab close
 // ───────────────────────────────────────────────────────────────────
 if (typeof chrome !== 'undefined' && chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    if (otpWaitingTabs.has(tabId)) {
+      stopFastOTPPolling(tabId);
+    }
     if (activationCodesByTab.has(tabId) || getActivationTabs().has(tabId)) {
       unregisterActivationTab(tabId);
       log.debug('Cleaned up closed activation tab', { tabId, remaining: getActivationTabs().size });
@@ -2520,7 +2503,7 @@ export function updateKeepAliveAlarm(): void {
     chrome.alarms.create('ghostfill-keepalive', { periodInMinutes: 1 }); // 1 min min limit
   } else {
     // Let the service worker sleep to save battery
-    chrome.alarms.clear('ghostfill-keepalive').catch(() => {});
+    Promise.resolve(chrome.alarms.clear('ghostfill-keepalive')).catch(() => {});
   }
 }
 

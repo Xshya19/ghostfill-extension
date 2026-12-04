@@ -1,6 +1,7 @@
 # Autonomous Skill Activation & Workflow Rules
 
 ## Skill Discovery & Auto-Activation
+
 - **Autonomous Skill Selection**: Never wait for the user to explicitly call a skill (e.g. via `@skill-name`). Autonomously evaluate the task requirements and activate the most relevant skill(s) from the installed library before beginning work.
 - **Progressive Activation**: Read and follow the corresponding `SKILL.md` instructions whenever the task matches a specialized domain:
   - **Debugging & Troubleshooting**: Activate `systematic-debugging` / `debugging-toolkit`

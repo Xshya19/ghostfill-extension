@@ -32,8 +32,37 @@ const STRENGTH_SCORING = {
     STRONG: 80,
   },
   CRACK_RATE: 1e9, // 1 billion guesses/second
-  MIN_SUGGESTED_LENGTH: 12,
+  MIN_SUGGESTED_LENGTH: 15,
 } as const;
+
+const COMMON_BREACHED_TERMS = [
+  'password',
+  '123456',
+  'admin',
+  'letmein',
+  'welcome',
+  'passw0rd',
+  'iloveyou',
+  'changeme',
+] as const;
+
+const KEYBOARD_WALK_PATTERNS = ['qwerty', 'asdf', 'zxcv'] as const;
+
+const BREACHED_OR_WALK_PENALTY = 45;
+const BREACHED_SCORE_CAP = 35;
+const PASSPHRASE_STRONG_FLOOR = 65;
+const BREACHED_SUGGESTION = 'Avoid common breached words or keyboard patterns';
+
+/**
+ * Returns true if the password contains any common breached term or keyboard-walk pattern.
+ */
+function containsBreachedOrKeyboardWalk(password: string): boolean {
+  const lower = password.toLowerCase();
+  return (
+    COMMON_BREACHED_TERMS.some((term) => lower.includes(term)) ||
+    KEYBOARD_WALK_PATTERNS.some((walk) => lower.includes(walk))
+  );
+}
 
 const SEQUENTIAL_PATTERNS = {
   letters:
@@ -207,6 +236,9 @@ class PasswordService {
    * CODE QUALITY FIX: Replaced magic numbers with named constants
    */
   calculateStrength(password: string): PasswordStrength {
+    const chars = Array.from(password);
+    const charLength = chars.length;
+
     // Calculate entropy
     let charsetSize = 0;
 
@@ -222,8 +254,11 @@ class PasswordService {
     if (/[^a-zA-Z0-9]/.test(password)) {
       charsetSize += 32;
     }
+    if (chars.some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)) {
+      charsetSize += 32;
+    }
 
-    const entropy = password.length * Math.log2(charsetSize || 1);
+    const entropy = charLength * Math.log2(charsetSize || 1);
 
     // Calculate score (0-100)
     let score = Math.min(
@@ -231,32 +266,53 @@ class PasswordService {
       (entropy / STRENGTH_SCORING.MAX_ENTROPY_SCORE) * STRENGTH_SCORING.MAX_SCORE
     );
 
-    // Penalize repetitive patterns
-    if (/(.)\1{2,}/.test(password)) {
+    // Penalize repetitive patterns (Unicode code-point aware)
+    const hasRepetitive = /(.)\1{2,}/u.test(password);
+    if (hasRepetitive) {
       score -= STRENGTH_SCORING.REPETITIVE_PATTERN_PENALTY;
     }
 
-    // Penalize low unique character diversity (e.g. repeated single characters)
-    if (password.length > 0) {
-      const uniqueRatio = new Set(password.split('')).size / password.length;
-      if (uniqueRatio < 0.25) {
+    // Penalize low unique character diversity (allow natural reuse in long multi-word passphrases)
+    let uniqueCount = 0;
+    let uniqueRatio = 0;
+    if (charLength > 0) {
+      uniqueCount = new Set(chars).size;
+      uniqueRatio = uniqueCount / charLength;
+      if (uniqueRatio < 0.25 && uniqueCount < 8) {
         score -= 30;
-      } else if (uniqueRatio < 0.5) {
+      } else if (uniqueRatio < 0.5 && uniqueCount < 10) {
         score -= 15;
       }
     }
 
     // Penalize sequential characters
-    if (SEQUENTIAL_PATTERNS.letters.test(password)) {
+    const hasSequentialLetters = SEQUENTIAL_PATTERNS.letters.test(password);
+    const hasSequentialNumbers = SEQUENTIAL_PATTERNS.numbers.test(password);
+    if (hasSequentialLetters) {
       score -= STRENGTH_SCORING.SEQUENTIAL_PATTERN_PENALTY;
     }
-    if (SEQUENTIAL_PATTERNS.numbers.test(password)) {
+    if (hasSequentialNumbers) {
       score -= STRENGTH_SCORING.SEQUENTIAL_PATTERN_PENALTY;
     }
 
     // Bonus for mixing character types
     const types = CHARACTER_TYPE_PATTERNS.filter((r) => r.test(password)).length;
     score += (types - 1) * STRENGTH_SCORING.CHARACTER_TYPE_BONUS;
+
+    // NIST SP 800-63B Rev. 4 breached-term & keyboard-walk screening + passphrase alignment
+    const isBreachedOrWalk = containsBreachedOrKeyboardWalk(password);
+    const hasSequential = hasSequentialLetters || hasSequentialNumbers;
+    if (isBreachedOrWalk) {
+      score = Math.min(BREACHED_SCORE_CAP, score - BREACHED_OR_WALK_PENALTY);
+    } else if (
+      charLength >= STRENGTH_SCORING.MIN_SUGGESTED_LENGTH &&
+      !hasRepetitive &&
+      !hasSequential &&
+      uniqueCount >= 8 &&
+      (uniqueRatio >= 0.4 || uniqueCount >= 10)
+    ) {
+      score = Math.max(score, PASSPHRASE_STRONG_FLOOR);
+    }
 
     score = Math.max(STRENGTH_SCORING.MIN_SCORE, Math.min(STRENGTH_SCORING.MAX_SCORE, score));
 
@@ -275,27 +331,37 @@ class PasswordService {
     }
 
     // Estimate crack time (assuming 1 billion guesses/second)
-    const combinations = Math.pow(charsetSize || 1, password.length);
+    const combinations = Math.pow(charsetSize || 1, charLength);
     const secondsToCrack = combinations / STRENGTH_SCORING.CRACK_RATE / 2; // Average case
 
     const crackTime = this.formatCrackTime(secondsToCrack);
 
-    // Generate suggestions
+    // Generate suggestions (NIST SP 800-63B Rev. 4 §5.1.1.2)
     const suggestions: string[] = [];
-    if (password.length < STRENGTH_SCORING.MIN_SUGGESTED_LENGTH) {
-      suggestions.push('Use at least 12 characters');
+    if (isBreachedOrWalk) {
+      suggestions.push(BREACHED_SUGGESTION);
     }
-    if (!CHARACTER_TYPE_PATTERNS[1].test(password)) {
-      suggestions.push('Add uppercase letters');
+    if (charLength < STRENGTH_SCORING.MIN_SUGGESTED_LENGTH) {
+      suggestions.push(`Use at least ${STRENGTH_SCORING.MIN_SUGGESTED_LENGTH} characters`);
     }
-    if (!CHARACTER_TYPE_PATTERNS[0].test(password)) {
-      suggestions.push('Add lowercase letters');
-    }
-    if (!CHARACTER_TYPE_PATTERNS[2].test(password)) {
-      suggestions.push('Add numbers');
-    }
-    if (!CHARACTER_TYPE_PATTERNS[3].test(password)) {
-      suggestions.push('Add special characters');
+    const passesLongPassphraseThreshold =
+      charLength >= STRENGTH_SCORING.MIN_SUGGESTED_LENGTH &&
+      !isBreachedOrWalk &&
+      score >= STRENGTH_SCORING.LEVEL_THRESHOLDS.GOOD;
+
+    if (!passesLongPassphraseThreshold) {
+      if (!CHARACTER_TYPE_PATTERNS[1].test(password)) {
+        suggestions.push('Add uppercase letters');
+      }
+      if (!CHARACTER_TYPE_PATTERNS[0].test(password)) {
+        suggestions.push('Add lowercase letters');
+      }
+      if (!CHARACTER_TYPE_PATTERNS[2].test(password)) {
+        suggestions.push('Add numbers');
+      }
+      if (!CHARACTER_TYPE_PATTERNS[3].test(password)) {
+        suggestions.push('Add special characters');
+      }
     }
 
     return {

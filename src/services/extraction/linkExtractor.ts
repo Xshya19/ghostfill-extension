@@ -29,7 +29,7 @@ import {
   stripHtmlPreserveStructure,
   getZoneForPosition,
   getContextAround,
-} from './zoneAnalyzer'; // eslint-disable-line @typescript-eslint/no-unused-vars
+} from './zoneAnalyzer';
 
 const log = createLogger('LinkExtractor');
 

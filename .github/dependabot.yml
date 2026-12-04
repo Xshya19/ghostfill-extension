@@ -5,9 +5,13 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 0
+  - package-ecosystem: cargo
+    directory: /crates/ghostnet-core
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
     open-pull-requests-limit: 0
-

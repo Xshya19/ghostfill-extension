@@ -15,6 +15,7 @@
 
 import { storageService } from '../services/storageService';
 import { createLogger } from '../utils/logger';
+import { ensureInitialized } from './initGuard';
 
 const log = createLogger('AutoUpdater');
 
@@ -25,8 +26,48 @@ export const UPDATE_CHECK_INTERVAL_MIN = 6 * 60; // 6 hours
 
 const GITHUB_RELEASES_URL =
   'https://api.github.com/repos/Xshya19/ghostfill-extension/releases/latest';
+const GITHUB_RELEASES_PAGE = 'https://github.com/Xshya19/ghostfill-extension/releases';
+const ALLOWED_RELEASE_PAGE_PREFIXES = ['https://github.com/Xshya19/ghostfill-extension/'] as const;
+const ALLOWED_RELEASE_DOWNLOAD_PREFIXES = [
+  'https://github.com/Xshya19/ghostfill-extension/releases/download/',
+  'https://objects.githubusercontent.com/',
+] as const;
 
 const NOTIFICATION_ID = 'ghostfill-update-available';
+
+function sanitizeTrustedGitHubUrl(
+  rawUrl: unknown,
+  allowedPrefixes: readonly string[],
+  fallback: string
+): string;
+function sanitizeTrustedGitHubUrl(
+  rawUrl: unknown,
+  allowedPrefixes: readonly string[],
+  fallback: null
+): string | null;
+function sanitizeTrustedGitHubUrl(
+  rawUrl: unknown,
+  allowedPrefixes: readonly string[],
+  fallback: string | null
+): string | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username ||
+      parsed.password ||
+      !allowedPrefixes.some((prefix) => parsed.href.startsWith(prefix))
+    ) {
+      return fallback;
+    }
+    return parsed.href;
+  } catch {
+    return fallback;
+  }
+}
 
 // ━━━ Types ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -135,10 +176,18 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 
     const updateInfo: UpdateInfo = {
       version: latestVersion,
-      releaseUrl: release.html_url,
+      releaseUrl: sanitizeTrustedGitHubUrl(
+        release.html_url,
+        ALLOWED_RELEASE_PAGE_PREFIXES,
+        GITHUB_RELEASES_PAGE
+      ),
       checkedAt: new Date().toISOString(),
       dismissed: existing?.version === latestVersion && existing.dismissed === true,
-      downloadUrl: zipAsset?.browser_download_url ?? null,
+      downloadUrl: sanitizeTrustedGitHubUrl(
+        zipAsset?.browser_download_url,
+        ALLOWED_RELEASE_DOWNLOAD_PREFIXES,
+        null
+      ),
     };
 
     log.info(`🆕 Update available: v${currentVersion} → v${latestVersion}`);
@@ -193,11 +242,15 @@ export function handleUpdateNotificationClick(notificationId: string): boolean {
     return false;
   }
 
-  storageService
-    .get('availableUpdate')
+  void ensureInitialized()
+    .then(() => storageService.get('availableUpdate'))
     .then((update: unknown) => {
       const info = update as UpdateInfo | null;
-      const url = info?.releaseUrl || 'https://github.com/Xshya19/ghostfill-extension/releases';
+      const url = sanitizeTrustedGitHubUrl(
+        info?.releaseUrl,
+        ALLOWED_RELEASE_PAGE_PREFIXES,
+        GITHUB_RELEASES_PAGE
+      );
       chrome.tabs.create({ url });
     })
     .catch((e: unknown) => log.warn('Failed to open release page', e));
@@ -251,7 +304,9 @@ export function onUpdateAlarm(alarm: chrome.alarms.Alarm): boolean {
     return false;
   }
 
-  runUpdateCheck().catch((e) => log.warn('Scheduled update check failed', e));
+  void ensureInitialized()
+    .then(() => runUpdateCheck())
+    .catch((e) => log.warn('Scheduled update check failed', e));
   return true;
 }
 

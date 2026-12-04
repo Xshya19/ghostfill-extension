@@ -5,6 +5,7 @@ import {
   IntelligenceCore,
 } from '../intelligence/IntelligenceCore';
 import { extractFieldRecord, resolveLabelText } from '../intelligence/pageAnalyzer';
+import { isElementSafelyVisible } from '../shared/elementVisibility';
 import { safeGetComputedStyle } from '../shared/safeStyles';
 import {
   FormType,
@@ -111,19 +112,7 @@ function combineTextSignals(...parts: (string | null | undefined)[]): string {
 
 class VisibilityCheck {
   static isVisible(element: HTMLElement): boolean {
-    if (!element.isConnected) {
-      return false;
-    }
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return false;
-    }
-    const style = safeGetComputedStyle(element);
-    return (
-      style.display !== 'none' &&
-      style.visibility !== 'hidden' &&
-      parseFloat(style.opacity || '1') > 0.01
-    );
+    return isElementSafelyVisible(element, { opacityMin: 0.01 });
   }
 }
 
@@ -1152,8 +1141,6 @@ export class DOMObserver {
     this.observer.observe(document.body, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeFilter: ['type', 'name', 'id', 'placeholder', 'class'],
     });
 
     this.isObserving = true;
@@ -1170,7 +1157,7 @@ export class DOMObserver {
     }, 3000);
 
     window.addEventListener('popstate', this.handleSpaNavigation);
-    window.addEventListener('beforeunload', this.handleUnload);
+    window.addEventListener('pagehide', this.handleUnload);
 
     log.debug('DOM observer started');
   }
@@ -1204,7 +1191,7 @@ export class DOMObserver {
       this.urlCheckInterval = null;
     }
     window.removeEventListener('popstate', this.handleSpaNavigation);
-    window.removeEventListener('beforeunload', this.handleUnload);
+    window.removeEventListener('pagehide', this.handleUnload);
 
     this.isObserving = false;
     log.info('DOM observer stopped');

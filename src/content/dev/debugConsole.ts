@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 /**
  * GhostFill Debug Console Utility
  *

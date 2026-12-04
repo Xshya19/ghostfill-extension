@@ -539,7 +539,7 @@ button {
 .options-app textarea:focus-visible,
 .gf-custom-select-trigger:focus-visible {
   border-color: var(--gf-primary);
-  outline: 2px solid rgba(var(--gf-primary-rgb), 0.55);
+  outline: 2px solid var(--gf-primary);
   outline-offset: 2px;
 }
 
@@ -658,18 +658,18 @@ button {
 }
 
 .gf-custom-select-chevron {
-  width: 8px;
-  height: 8px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
-  margin-right: 3px;
-  border-right: 1.7px solid currentColor;
-  border-bottom: 1.7px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 140ms ease;
+  color: var(--gf-ink-soft);
+  transition:
+    transform 160ms var(--gf-ease),
+    color 160ms ease;
 }
 
 .gf-custom-select[data-open='true'] .gf-custom-select-chevron {
-  transform: translateY(2px) rotate(225deg);
+  transform: rotate(180deg);
+  color: var(--gf-primary-text);
 }
 
 .gf-custom-select-panel {
@@ -812,12 +812,35 @@ button {
   font-weight: 680;
 }
 
-.health-grid,
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
 .shortcut-list {
   display: grid;
 }
 
-.health-pill-card,
+.health-pill-card {
+  min-width: 0;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--gf-glass-stroke);
+  border-radius: 13px;
+  background: var(--gf-surface-2);
+  box-shadow: var(--gf-glass-inner);
+  transition: border-color 140ms ease;
+}
+
+.health-pill-card:hover {
+  border-color: var(--gf-line-2);
+}
+
 .shortcut-row {
   min-width: 0;
   min-height: 46px;
@@ -828,7 +851,6 @@ button {
   padding: 8px 0;
 }
 
-.health-pill-card + .health-pill-card,
 .shortcut-row + .shortcut-row {
   border-top: 1px solid var(--gf-line);
 }
@@ -911,6 +933,45 @@ button {
   background: currentColor;
 }
 
+.tutorial-replay-row,
+.endpoint-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.endpoint-access-status {
+  color: var(--gf-ink-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.shortcut-reference-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.shortcut-reference-header .shortcut-reference-title {
+  margin: 0;
+}
+
+.shortcut-keys-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.shortcut-plus {
+  color: var(--gf-ink-soft);
+  font: 11px/1 var(--gf-font-mono);
+}
+
 .health-hint,
 .health-empty,
 .shortcut-note {
@@ -951,6 +1012,24 @@ button {
   padding: 20px 0 18px;
 }
 
+.about-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-logo-badge {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--gf-glass-stroke);
+  border-radius: 14px;
+  background: var(--gf-glass-control);
+  box-shadow: var(--gf-glass-inner), var(--gf-glass-control-shadow);
+}
+
 .about-version {
   display: flex;
   align-items: center;
@@ -981,23 +1060,34 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: 10px;
   color: var(--gf-primary-text);
   font-size: 13px;
   font-weight: 620;
   text-decoration: none;
+  transition: background-color 140ms ease;
 }
 
 .about-link + .about-link {
   border-top: 1px solid var(--gf-line);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .about-link svg {
   flex: 0 0 auto;
+  transition: transform 140ms var(--gf-ease);
 }
 
 .about-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  background: var(--gf-primary-soft);
+  text-decoration: none;
+}
+
+.about-link:hover svg {
+  transform: translate(1px, -1px);
 }
 
 .storage-bar-wrapper {
@@ -1014,15 +1104,36 @@ button {
   transform-origin: left;
   border-radius: inherit;
   background: var(--gf-primary);
+  transition: transform 240ms var(--gf-ease);
+}
+
+.storage-bar-fill--warn {
+  background: var(--gf-amber);
+}
+
+.storage-bar-fill--danger {
+  background: var(--gf-coral);
 }
 
 .storage-stats {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: 10px;
   color: var(--gf-ink-soft);
   font: 12px/1.4 var(--gf-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-percent-pill {
+  padding: 2px 7px;
+  border: 1px solid var(--gf-glass-stroke);
+  border-radius: 999px;
+  background: var(--gf-surface-2);
+  color: var(--gf-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .text-dimmed {
@@ -1175,8 +1286,8 @@ button.options-save-indicator:hover {
 }
 
 .command-palette-search:focus-within {
-  border-color: rgba(var(--gf-primary-rgb), 0.6);
-  box-shadow: 0 0 0 2px rgba(var(--gf-primary-rgb), 0.12);
+  border-color: var(--gf-primary);
+  box-shadow: 0 0 0 2px rgba(var(--gf-primary-rgb), 0.25);
 }
 
 .options-app .command-palette-input {
@@ -1189,11 +1300,11 @@ button.options-save-indicator:hover {
   background: transparent;
   color: var(--gf-ink);
   font-size: 15px;
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .options-app .command-palette-input:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .command-palette-close {
@@ -1338,7 +1449,7 @@ button.options-save-indicator:hover {
   .options-main {
     max-width: 760px;
     margin: 0 auto;
-    padding: 30px 24px 72px;
+    padding: 30px 24px 96px;
     scroll-margin-top: 132px;
   }
 }
@@ -1388,7 +1499,7 @@ button.options-save-indicator:hover {
   }
 
   .options-main {
-    padding: 26px var(--gutter) 60px;
+    padding: 26px var(--gutter) 96px;
   }
 
   .options-page-heading {
@@ -1426,14 +1537,19 @@ button.options-save-indicator:hover {
     grid-column: 1 / -1;
   }
 
+  .health-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .health-pill-card {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 3px;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 10px;
   }
 
   .health-status-group {
-    align-self: flex-end;
+    margin-left: auto;
   }
 
   .command-palette-item {
@@ -1656,6 +1772,7 @@ body {
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .liquid-glass,
   .settings-section,
+  .health-pill-card,
   .modal-content,
   .command-palette,
   .gf-custom-select-panel,
@@ -1689,6 +1806,7 @@ body {
 
   .liquid-glass,
   .settings-section,
+  .health-pill-card,
   .modal-content,
   .command-palette,
   .gf-custom-select-panel,
@@ -1702,11 +1820,47 @@ body {
   .options-app input[type='url'],
   .options-app select,
   .options-app textarea,
-  .gf-custom-select-trigger {
+  .gf-custom-select-trigger,
+  .toggle::before,
+  .sidebar-nav-item.active {
     background: var(--gf-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: none;
     border-color: var(--gf-line-2);
+  }
+
+  .sidebar-nav-item.active {
+    border-color: var(--gf-primary);
+  }
+
+  .toggle[aria-checked='true']::before {
+    background: var(--gf-primary);
+    border-color: var(--gf-primary);
+  }
+
+  .toggle-slider {
+    background: var(--gf-switch-thumb);
+    border-color: var(--gf-line-2);
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading .gf-spin {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sidebar-nav-item.active,
+  .toggle input:checked + .toggle-slider,
+  .command-palette-item-active {
+    outline: 2px solid Highlight;
+  }
+
+  .options-app *:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }

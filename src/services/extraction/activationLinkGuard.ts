@@ -125,6 +125,103 @@ const HARD_REJECT_ANCHOR =
 const SOFT_MARKETING =
   /\b(?:newsletter|promo|promotion|discount|coupon|sale|deal|offer|webinar|event|blog|update\s+available|new\s+feature|product\s+launch|limited\s+time|flash\s+sale)\b/i;
 
+const REDIRECT_QUERY_PARAMS = new Set([
+  'redirect',
+  'redirect_to',
+  'redirect_uri',
+  'redirect_url',
+  'next',
+  'url',
+  'target',
+  'return',
+  'return_to',
+  'return_url',
+  'continue',
+  'dest',
+  'destination',
+  'goto',
+  'to',
+]);
+const UNSAFE_REDIRECT_SCHEME_RE = /^(?:javascript|data|vbscript):/i;
+
+/** Build a fail-closed hard-reject verdict for a single security/policy reason. */
+function createHardRejectVerdict(reason: string): ActivationLinkVerdict {
+  return {
+    cls: 'reject',
+    quality: 0,
+    reasons: [reason],
+    hardReject: true,
+    canAutoOpen: false,
+    structuralAutoOpen: false,
+    domainBound: false,
+  };
+}
+
+/** True when any DNS label in `hostname` uses Punycode (`xn--`). */
+function hasPunycodeHostLabel(hostname: string): boolean {
+  return hostname
+    .toLowerCase()
+    .split('.')
+    .some((label) => label.startsWith('xn--'));
+}
+
+/** Strip ASCII whitespace and C0 control characters (`<= 0x20`) before scheme probing. */
+function stripControlAndSpace(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 0x20) {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
+/**
+ * Inspect common redirect query parameters for unsafe schemes (`javascript:`,
+ * `data:`, `vbscript:`, protocol-relative `//`) or external HTTP(S) destinations
+ * outside the link's verification site and caller-supplied trusted hosts.
+ */
+function inspectRedirectParams(
+  searchParams: URLSearchParams,
+  linkHostname: string,
+  trustedHosts?: string[]
+): { unsafe: boolean; external: boolean } {
+  let external = false;
+
+  for (const [rawKey, rawValue] of searchParams.entries()) {
+    if (!REDIRECT_QUERY_PARAMS.has(rawKey.toLowerCase())) {
+      continue;
+    }
+
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      continue;
+    }
+
+    const schemeProbe = stripControlAndSpace(trimmed);
+    if (UNSAFE_REDIRECT_SCHEME_RE.test(schemeProbe) || trimmed.startsWith('//')) {
+      return { unsafe: true, external };
+    }
+
+    try {
+      const redirUrl = new URL(trimmed);
+      if (redirUrl.protocol === 'http:' || redirUrl.protocol === 'https:') {
+        const sameSite = sameVerificationSite(linkHostname, redirUrl.hostname);
+        const inTrustedHosts = Boolean(
+          trustedHosts?.length && hostMatchesExpectation(redirUrl.hostname, trustedHosts)
+        );
+        if (!sameSite && !inTrustedHosts) {
+          external = true;
+        }
+      }
+    } catch {
+      /* Relative paths (e.g. `/app`, `/settings`) are safe same-site targets. */
+    }
+  }
+
+  return { unsafe: false, external };
+}
+
 function hasAuthToken(url: string): boolean {
   return (
     /[?&#](?:token|code|sig|signature|session|session_token|access_token|id_token|confirmation_token|invite_token|oobCode|oob_code|reset_token|magic_token|login_token)=[A-Za-z0-9._%-]{8,}/i.test(
@@ -251,15 +348,20 @@ export function scoreActivationLink(
     /* Invalid URL is rejected below. */
   }
   if (!parsed || !['http:', 'https:'].includes(parsed.protocol)) {
-    return {
-      cls: 'reject',
-      quality: 0,
-      reasons: ['not-http-url'],
-      hardReject: true,
-      canAutoOpen: false,
-      structuralAutoOpen: false,
-      domainBound: false,
-    };
+    return createHardRejectVerdict('not-http-url');
+  }
+
+  if (parsed.username !== '' || parsed.password !== '') {
+    return createHardRejectVerdict('authority-userinfo');
+  }
+
+  const redirectCheck = inspectRedirectParams(
+    parsed.searchParams,
+    parsed.hostname,
+    expectation?.trustedHosts
+  );
+  if (redirectCheck.unsafe) {
+    return createHardRejectVerdict('unsafe-open-redirect');
   }
 
   // B4 fix: evaluate the deny list against hostname + decoded pathname
@@ -292,27 +394,8 @@ export function scoreActivationLink(
 
   // Footer and navigation destinations cannot become activation actions just
   // because the email or even the anchor contains "verify" or a tracking token.
-  if (hardAnchorHit) {
-    return {
-      cls: 'reject',
-      quality: 0,
-      reasons: ['hard-reject-marketing-or-footer'],
-      hardReject: true,
-      canAutoOpen: false,
-      structuralAutoOpen: false,
-      domainBound: false,
-    };
-  }
-  if (hardUrlHit) {
-    return {
-      cls: 'reject',
-      quality: 0,
-      reasons: ['hard-reject-marketing-or-footer'],
-      hardReject: true,
-      canAutoOpen: false,
-      structuralAutoOpen: false,
-      domainBound: false,
-    };
+  if (hardAnchorHit || hardUrlHit) {
+    return createHardRejectVerdict('hard-reject-marketing-or-footer');
   }
 
   const pathStrong = pathStrongEarly;
@@ -415,12 +498,24 @@ export function scoreActivationLink(
     reasons.push('anchor-and-token');
   }
 
+  const hasPunycodeHost = hasPunycodeHostLabel(parsed.hostname);
+  if (hasPunycodeHost) {
+    quality -= 25;
+    reasons.push('idn-punycode');
+  }
+  if (redirectCheck.external) {
+    quality -= 25;
+    reasons.push('external-open-redirect');
+  }
+
   quality = Math.max(0, Math.min(100, quality));
 
   const hardReject = quality < 20 || cls === 'reject';
 
   const structuralAutoOpen =
     !hardReject &&
+    !hasPunycodeHost &&
+    !redirectCheck.external &&
     cls !== 'unknown' &&
     quality >= AUTO_OPEN_MIN_QUALITY &&
     parsed.protocol === 'https:' &&

@@ -1,5 +1,11 @@
 # GhostFill
 
+[![CI](https://github.com/Xshya19/ghostfill-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/Xshya19/ghostfill-extension/actions/workflows/ci.yml)
+[![Security](https://github.com/Xshya19/ghostfill-extension/actions/workflows/security.yml/badge.svg)](https://github.com/Xshya19/ghostfill-extension/actions/workflows/security.yml)
+![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)
+![Rust + Wasm](https://img.shields.io/badge/Core-Rust%20%2F%20Wasm%20SIMD128-DEA584?logo=rust&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 GhostFill helps with signup forms: generate a temporary email address and password, fill identity fields, and receive verification codes or activation links in the extension.
 
 **[Download the latest built ZIP](https://github.com/Xshya19/ghostfill-extension/releases/latest)** · [Demo](#demo) · [Install](#install) · [First use](#first-use) · [Updates](#update-an-existing-install) · [Troubleshooting](#setup-help) · [Console logs](#see-console-logs) · [Development](#development)
@@ -23,17 +29,18 @@ Recorded with an earlier interface. This copy is cropped and compressed, with ac
 
 ## What it does
 
-| Feature            | How it works                                                                                                |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Temporary email    | Generate an address and check its inbox. GhostFill can try another provider when address generation fails.  |
-| Form filling       | Fill generated names, email addresses, usernames, and passwords through the floating button or Smart Fill.  |
-| Rust WebAssembly Core | 14 computational engines compiled from native Rust (`crates/ghostnet-core`): 2.8× faster SIMD GEMM, 4-head attention, adaptive circuit breaker, password entropy, anti-pattern filters, and link analysis. |
-| GhostNet Neural Intelligence | AST document compilation + Transformer attention + Pointer Network running locally in <1.3ms. Accurately extracts variable-length (4–8 digit) codes, alphanumeric tokens (`48DFG77`, `K9X4B`), and magic links across noisy HTML/tables with zero cloud APIs. |
-| Verification codes | Detect likely one-time codes, preserve leading zeros, and attempt to fill the matching signup form.         |
-| Activation links   | Evaluate verification links and open an approved destination in a new tab when appropriate.                 |
-| Optional Gmail     | In the full build, connect an authorized Gmail account for inbox access and site-specific dot/plus aliases. |
+| Feature                      | How it works                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Temporary email              | Generate an address and check its inbox. GhostFill can try another provider when address generation fails.                                                                                                                                                                                                                                                                                 |
+| Form filling                 | Fill generated names, email addresses, usernames, and passwords through the floating button or Smart Fill.                                                                                                                                                                                                                                                                                 |
+| Rust WebAssembly Core        | Native Rust engine (`crates/ghostnet-core`) powering local GhostNet SIMD128 WebAssembly neural inference alongside Rust-tested security and scoring modules (`password`, `tokenizer`, `anti_pattern`, `neural_engine`).                                                                                                                                                                    |
+| GhostNet Neural Intelligence | AST document compilation + Transformer attention + Pointer Network running locally in <1.3ms. Accurately extracts variable-length (4–8 digit) codes, alphanumeric tokens (`48DFG77`, `K9X4B`), and magic links across noisy HTML/tables with zero cloud APIs.                                                                                                                              |
+| Verification codes           | Detect likely one-time codes, preserve leading zeros, and attempt to fill the matching signup form.                                                                                                                                                                                                                                                                                        |
+| Activation links             | Evaluate verification links via `activationLinkGuard` (Punycode, `@` authority, and open-redirect checks) and open approved destinations in a new tab.                                                                                                                                                                                                                                     |
+| Security & Anti-Spoofing     | Unified visual-concealment guard (`elementVisibility.ts`) blocks `clip-path`, `content-visibility: hidden`, `clip: rect(0)`, `filter: opacity(0)`, `inert`, `1×1` `.sr-only`, and `-9999px` traps; closed Shadow DOM + `e.isTrusted` overlay checks; Unicode/ASCII smuggling stripping; MV3 confused-deputy & cross-origin subframe guards; **NIST SP 800-63B Rev. 4** password screening. |
+| Optional Gmail               | In the full build, connect an authorized Gmail account for inbox access and site-specific dot/plus aliases.                                                                                                                                                                                                                                                                                |
 
-Code extraction is powered by **GhostNet v2**, an embedded neural document intelligence engine trained on 26,000+ real-world emails. It operates 100% locally and deterministically inside the extension without external AI API calls or cloud dependencies. Detection and automatic actions handle complex multi-column HTML, variable digit lengths (4–8 digits), and mixed alphanumeric tokens while keeping codes and links available for manual review.
+Code extraction is powered by **GhostNet v2**, an embedded neural document intelligence engine trained and evaluated on **26,911 real-world emails** (`21,970` train, `2,196` validation, `2,745` held-out test; `ghostNetWeights.ts`). It operates 100% locally and deterministically inside the extension without external AI API calls or cloud dependencies (`97.01%` intent accuracy, `99.89%` exact OTP accuracy, `100.00%` action & link accuracy, `0.000%` false auto-act rate across held-out evaluation, and `40/40` adversarial hard cases).
 
 Temporary inboxes depend on third-party providers and can expire. Websites can reject disposable addresses, including work-email fields. Use a durable inbox for accounts you need to keep or recover.
 
@@ -129,7 +136,7 @@ Domain availability and website acceptance can change. This preference does not 
 
 Open **GhostFill → Options → About → Updates** and click **Check for updates**. In the Gmail-enabled build, a newer stable release shows links to its built ZIP and matching checksum. A local build newer than the published version is not offered a downgrade.
 
-The built ZIP on GitHub Releases uses the **full profile**, which includes optional Gmail integration. If you installed the temporary-email-only profile, use a package built with that same profile; see [Package options](#package-options).
+The automated GitHub Release workflow ships the **temporary-email-only `public` profile** (`npm run build:public:zip`) without Gmail OAuth credentials, whereas local maintainers building optional Gmail support use `npm run build:zip` (`full` profile). Always keep updates on the same build profile; see [Package options](#package-options).
 
 ### Windows: use the included updater
 
@@ -211,10 +218,10 @@ See [Build profiles](docs/BUILD_PROFILES.md) for the integration requirements.
 
 ## Package options
 
-| Profile                            | Build command              | Included features                                                 |
-| ---------------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| Full (default; GitHub release ZIP) | `npm run build:zip`        | Temporary email and optional Gmail OAuth/inbox/alias integration. |
-| Temporary-email-only               | `npm run build:public:zip` | Temporary email without Gmail OAuth permissions or controls.      |
+| Profile                                   | Build command              | Included features                                                 |
+| ----------------------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| Full (optional local build with Gmail)    | `npm run build:zip`        | Temporary email and optional Gmail OAuth/inbox/alias integration. |
+| Temporary-email-only (GitHub Release ZIP) | `npm run build:public:zip` | Temporary email without Gmail OAuth permissions or controls.      |
 
 Both commands create `dist`, a versioned ZIP, and its `.zip.sha256` checksum. Choose the profile before installing, and keep the same profile when updating.
 
@@ -228,7 +235,7 @@ Read the [privacy policy](PRIVACY.md), [permission rationale](docs/PERMISSIONS.m
 
 ## Development
 
-The project uses TypeScript, React, native CSS, Webpack, and Vitest. Use **[Node.js 24 LTS](https://nodejs.org/en/download), version 24.15.0 or newer within the 24.x line**, with npm. The repository's `.nvmrc` selects Node 24.
+The project uses TypeScript, React, native CSS, Rust/WebAssembly, Webpack, and Vitest. CI validates on Node.js 20.x and 22.x (`npm.cmd` on Windows PowerShell). See [ARCHITECTURE.md](ARCHITECTURE.md) for system and trust-boundary diagrams.
 
 1. [Download the source ZIP](https://github.com/Xshya19/ghostfill-extension/archive/refs/heads/main.zip), or clone the repository if you use Git.
 2. Extract it to a permanent folder and open the inner folder containing `package.json`.
@@ -253,27 +260,35 @@ The project uses TypeScript, React, native CSS, Webpack, and Vitest. Use **[Node
 
 The built ZIP beside `package.json` can be installed without Node.js. For local development, update your source checkout before rebuilding; the installation updater does not update source files.
 
-| Check                               | Command                                   |
-| ----------------------------------- | ----------------------------------------- |
-| Workflow policy                     | `npm run workflow:check`                  |
-| Types                               | `npm run type-check`                      |
-| Lint                                | `npm run lint`                            |
-| Tests                               | `npm test`                                |
-| Production build                    | `npm run build`                           |
-| Bundle size limits (after building) | `npm run bundle:check`                    |
-| Package the current build           | `npm run zip`                             |
-| Windows installer/updater checks    | `node scripts/check-extension-update.cjs` |
+| Check                               | Command                                         |
+| ----------------------------------- | ----------------------------------------------- |
+| Workflow policy                     | `npm run workflow:check`                        |
+| Production dependency audit         | `npm run audit:prod`                            |
+| Code & docs formatting              | `npm run format:check`                          |
+| Types                               | `npm run type-check`                            |
+| Lint (strict, 0 warnings)           | `npm run lint -- --max-warnings 0`              |
+| Circular-dependency graph           | `node scripts/find-cycles.cjs`                  |
+| Rust crate tests & strict Clippy    | `npm run test:rust`                             |
+| Rust Wasm rebuild & sync            | `npm run wasm:build`                            |
+| Tests (103 files, 1,650 tests)      | `npm test`                                      |
+| Coverage report                     | `npm run test:coverage`                         |
+| Heuristic & Wasm neural benchmarks  | `npm run eval` / `npm run brain:eval -- --wasm` |
+| Production builds (`full`/`public`) | `npm run build` / `npm run build:public`        |
+| Service worker smoke test           | `node scripts/sw-smoke.cjs`                     |
+| Bundle size limits (after building) | `npm run bundle:check`                          |
+| Package the current build           | `npm run zip`                                   |
+| Windows installer/updater checks    | `node scripts/check-extension-update.cjs`       |
 
 Use `npm.cmd` in place of `npm` in PowerShell if script execution is blocked. Dependency compatibility limits are documented in [GitHub operations](docs/GITHUB_OPERATIONS.md).
 
 ## Release process
 
-GitHub Actions is disabled for this repository. Code can be pushed and reviewed without remote CI/CD. Maintainers run the local checks listed above, build the extension, and publish the ZIP and matching checksum through GitHub Releases.
-
-Pushing a version tag does not publish a release automatically in this mode. Follow [Releasing GhostFill](docs/RELEASING.md) to upload the built package and keep the Windows updater working. The CI, security, and release workflow files remain available for optional future use; [GitHub operations](docs/GITHUB_OPERATIONS.md) explains the repository settings and how to re-enable them.
+GitHub Actions workflows are versioned in `.github/workflows/` (`ci.yml`, `security.yml`, `release.yml`); maintainers can run checks locally or via CI before publishing built ZIPs and SHA-256 checksums through GitHub Releases. Follow [Releasing GhostFill](docs/RELEASING.md) to publish builds and keep the Windows updater aligned, or review [GitHub operations](docs/GITHUB_OPERATIONS.md) for Actions configuration.
 
 ## Contributing and support
 
+- [Architecture overview](ARCHITECTURE.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Contributing guide](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Report a bug](https://github.com/Xshya19/ghostfill-extension/issues)

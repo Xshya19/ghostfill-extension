@@ -48,9 +48,14 @@ pub fn extract_code_from_url_fast(url: &str) -> Option<String> {
             let mut parts = pair.splitn(2, '=');
             if let Some(key) = parts.next() {
                 let k_lower = key.to_lowercase();
-                if k_lower == "code" || k_lower == "token" || k_lower == "otp" || k_lower == "verification_code" {
+                if k_lower == "code"
+                    || k_lower == "token"
+                    || k_lower == "otp"
+                    || k_lower == "verification_code"
+                {
                     if let Some(val) = parts.next() {
-                        if (4..=12).contains(&val.len()) && val.chars().any(|c| c.is_ascii_digit()) {
+                        if (4..=12).contains(&val.len()) && val.chars().any(|c| c.is_ascii_digit())
+                        {
                             return Some(val.to_string());
                         }
                     }
@@ -68,7 +73,8 @@ pub fn extract_code_from_url_fast(url: &str) -> Option<String> {
                 let k_lower = key.to_lowercase();
                 if k_lower == "code" || k_lower == "token" || k_lower == "otp" {
                     if let Some(val) = parts.next() {
-                        if (4..=12).contains(&val.len()) && val.chars().any(|c| c.is_ascii_digit()) {
+                        if (4..=12).contains(&val.len()) && val.chars().any(|c| c.is_ascii_digit())
+                        {
                             return Some(val.to_string());
                         }
                     }

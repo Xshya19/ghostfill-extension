@@ -46,6 +46,7 @@ import { passwordService } from '../services/passwordService';
 import { CONTEXT_MENU_IDS } from '../utils/core';
 import { createLogger } from '../utils/logger';
 import { safeSendTabMessage } from '../utils/messaging';
+import { ensureInitialized } from './initGuard';
 
 const log = createLogger('ContextMenu');
 
@@ -526,6 +527,9 @@ async function handleClick(
   info: chrome.contextMenus.OnClickData,
   tab: chrome.tabs.Tab | undefined
 ): Promise<void> {
+  // Ensure storage, encryption, and services are ready when a click wakes the SW.
+  await ensureInitialized();
+
   const menuId = String(info.menuItemId);
   metrics.totalClicks++;
 

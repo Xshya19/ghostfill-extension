@@ -23,6 +23,7 @@ import {
   getSessionKey,
   getMasterKey,
   clearEncryptionKeys,
+  suspendInMemoryKeys,
 } from '../utils/encryption';
 import { createLogger } from '../utils/logger';
 
@@ -73,7 +74,7 @@ const SENSITIVE_KEYS: Array<keyof StorageSchema> = [
   // Settings (but NOT API keys - those are in sessionSecrets)
   'settings', // Contains configuration (API keys removed)
 
-  // Gmail profile and alias history are user-identifying.
+  // Zoho and Microsoft Mail profiles, sessions, and dedup cache are user-identifying.
   'gmailProfile',
   'gmailBase',
   'gmailConnectedAt',
@@ -82,6 +83,16 @@ const SENSITIVE_KEYS: Array<keyof StorageSchema> = [
   'gmailInbox',
   'gmailSyncState',
   'gmailClientId',
+  'zohoProfile',
+  'zohoConnectedAt',
+  'zohoAliasSessions',
+  'zohoClientId',
+  'zohoRegion',
+  'microsoftProfile',
+  'microsoftConnectedAt',
+  'microsoftAliasSessions',
+  'microsoftClientId',
+  'processedEmails',
 ];
 
 // PERFORMANCE: O(1) LRU Cache Configuration
@@ -181,6 +192,21 @@ export class StorageService {
   // ───────────────────────────────────────────────────────────────────
   private isLocked = false;
   private mutexQueue: Array<() => void> = [];
+  private rmwQueue: Promise<void> = Promise.resolve();
+
+  private async withRmwLock<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = this.rmwQueue;
+    let release!: () => void;
+    this.rmwQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+    }
+  }
 
   // ───────────────────────────────────────────────────────────────────
   // CRITICAL FIX #2: Optimistic UI with Background Sync
@@ -522,18 +548,9 @@ export class StorageService {
    * @security Call on logout or extension unload
    */
   clearSessionSecrets(): void {
-    // SECURITY FIX: Overwrite keys in memory before clearing
-    if (sessionSecrets.llmApiKey) {
-      delete sessionSecrets.llmApiKey;
-    }
-    if (sessionSecrets.customDomainKey) {
-      delete sessionSecrets.customDomainKey;
-    }
-    sessionSecrets = {};
-    sessionSecretsInitialized = false;
+    this.clearMemorySessionSecrets();
 
-    // FIX #30: Also clear secrets from chrome.storage.session to prevent
-    // persistence across service worker restarts
+    // Also clear secrets from chrome.storage.session on explicit logout/clear/rotation
     if (typeof chrome !== 'undefined' && chrome.storage?.session) {
       chrome.storage.session
         .get(null)
@@ -547,6 +564,18 @@ export class StorageService {
     }
 
     log.info('Session secrets cleared from memory and session storage');
+  }
+
+  /** Clear in-memory session secret references only (preserves chrome.storage.session across SW idle). */
+  clearMemorySessionSecrets(): void {
+    if (sessionSecrets.llmApiKey) {
+      delete sessionSecrets.llmApiKey;
+    }
+    if (sessionSecrets.customDomainKey) {
+      delete sessionSecrets.customDomainKey;
+    }
+    sessionSecrets = {};
+    sessionSecretsInitialized = false;
   }
 
   /**
@@ -945,42 +974,10 @@ export class StorageService {
       }
 
       // Keep plaintext values for cache; encrypt copies for disk in parallel
-      const plaintextByKey = new Map(writes);
       const masterKey = getMasterKey();
+      await this.encryptWriteBatch(writes, masterKey);
 
-      const encryptJobs = Array.from(writes.entries()).map(async ([key, value]) => {
-        // Rough size guard without full stringify of huge encrypted blobs
-        let approxSize = 0;
-        try {
-          approxSize = typeof value === 'string' ? value.length : JSON.stringify(value).length;
-        } catch {
-          approxSize = 0;
-        }
-        if (approxSize > this.QUOTA_MAX_SIZE) {
-          log.warn(`Large write detected for key ${key}`, { size: approxSize });
-          await this.pruneOldData();
-        }
-
-        if (SENSITIVE_KEYS.includes(key as keyof StorageSchema)) {
-          if (!masterKey) {
-            throw new Error('Encryption not initialized');
-          }
-          try {
-            const cipher = await encrypt(value, masterKey);
-            writes.set(key, cipher);
-          } catch (error) {
-            log.error(`Failed to encrypt ${key}`, error);
-            throw new Error('Failed to encrypt sensitive data');
-          }
-        }
-
-        // Cache always holds plaintext for instant subsequent reads
-        this.cache.set(key as keyof StorageSchema, plaintextByKey.get(key));
-      });
-
-      await Promise.all(encryptJobs);
-
-      await this.writeWithQuotaRecovery(writes);
+      await this.writeWithQuotaRecovery(writes, masterKey);
 
       // Bust usage cache after successful write
       this.cachedUsage = null;
@@ -1027,7 +1024,47 @@ export class StorageService {
    *      persist only the essential keys — the newest user data is never the
    *      thing we choose to drop.
    */
-  private async writeWithQuotaRecovery(writes: Map<string, unknown>): Promise<void> {
+  private async encryptWriteBatch(
+    writes: Map<string, unknown>,
+    masterKey: CryptoKey | null
+  ): Promise<void> {
+    const plaintextByKey = new Map(writes);
+    const encryptJobs = Array.from(writes.entries()).map(async ([key, value]) => {
+      let approxSize = 0;
+      try {
+        approxSize = typeof value === 'string' ? value.length : JSON.stringify(value).length;
+      } catch {
+        approxSize = 0;
+      }
+      if (approxSize > this.QUOTA_MAX_SIZE) {
+        log.warn(`Large write detected for key ${key}`, { size: approxSize });
+        await this.pruneOldData();
+      }
+
+      if (SENSITIVE_KEYS.includes(key as keyof StorageSchema)) {
+        if (!masterKey) {
+          throw new Error('Encryption not initialized');
+        }
+        try {
+          const cipher = await encrypt(value, masterKey);
+          writes.set(key, cipher);
+        } catch (error) {
+          log.error(`Failed to encrypt ${key}`, error);
+          throw new Error('Failed to encrypt sensitive data');
+        }
+      }
+
+      // Cache always holds plaintext for instant subsequent reads
+      this.cache.set(key as keyof StorageSchema, plaintextByKey.get(key));
+    });
+
+    await Promise.all(encryptJobs);
+  }
+
+  private async writeWithQuotaRecovery(
+    writes: Map<string, unknown>,
+    masterKey: CryptoKey | null
+  ): Promise<void> {
     try {
       await withStorageTimeout(
         chrome.storage.local.set(Object.fromEntries(writes)),
@@ -1041,12 +1078,16 @@ export class StorageService {
       log.warn(`Storage quota exceeded across ${writes.size} key(s) — pruning and retrying`, error);
     }
 
-    // ── Phase 1: aggressive prune, retry the full batch ─────────────────
+    // ── Phase 1: aggressive prune, encrypt any late-queued writes, retry ──
     await this.pruneOldData(true);
-    for (const [pKey, pVal] of this.pendingWrites.entries()) {
-      writes.set(pKey, pVal);
+    if (this.pendingWrites.size > 0) {
+      const lateWrites = new Map(this.pendingWrites);
+      this.pendingWrites.clear();
+      await this.encryptWriteBatch(lateWrites, masterKey);
+      for (const [pKey, pVal] of lateWrites.entries()) {
+        writes.set(pKey, pVal);
+      }
     }
-    this.pendingWrites.clear();
     this.cachedUsage = null;
 
     try {
@@ -1353,10 +1394,12 @@ export class StorageService {
    * Update settings
    */
   async updateSettings(updates: Partial<UserSettings>): Promise<UserSettings> {
-    const current = await this.getSettings();
-    const updated = deepMerge(current, updates);
-    await this.set(STORAGE_KEYS.SETTINGS as keyof StorageSchema, updated);
-    return updated;
+    return this.withRmwLock(async () => {
+      const current = await this.getSettings();
+      const updated = deepMerge(current, updates);
+      await this.set(STORAGE_KEYS.SETTINGS as keyof StorageSchema, updated);
+      return updated;
+    });
   }
 
   /**
@@ -1367,17 +1410,19 @@ export class StorageService {
     item: StorageSchema[K] extends Array<infer U> ? U : never,
     maxItems?: number
   ): Promise<void> {
-    let current = (await this.get(key)) as unknown[];
-    if (!Array.isArray(current)) {
-      current = [];
-    }
-    current.unshift(item);
+    return this.withRmwLock(async () => {
+      let current = (await this.get(key)) as unknown[];
+      if (!Array.isArray(current)) {
+        current = [];
+      }
+      current.unshift(item);
 
-    if (maxItems && current.length > maxItems) {
-      current.splice(maxItems);
-    }
+      if (maxItems && current.length > maxItems) {
+        current.splice(maxItems);
+      }
 
-    await this.set(key, current as StorageSchema[K]);
+      await this.set(key, current as StorageSchema[K]);
+    });
   }
 
   /**
@@ -1387,14 +1432,16 @@ export class StorageService {
     key: K,
     predicate: (item: StorageSchema[K] extends Array<infer U> ? U : never) => boolean
   ): Promise<void> {
-    const current = (await this.get(key)) as unknown[];
-    if (!Array.isArray(current)) {
-      return;
-    }
-    const filtered = current.filter(
-      (item) => !predicate(item as StorageSchema[K] extends Array<infer U> ? U : never)
-    );
-    await this.set(key, filtered as StorageSchema[K]);
+    return this.withRmwLock(async () => {
+      const current = (await this.get(key)) as unknown[];
+      if (!Array.isArray(current)) {
+        return;
+      }
+      const filtered = current.filter(
+        (item) => !predicate(item as StorageSchema[K] extends Array<infer U> ? U : never)
+      );
+      await this.set(key, filtered as StorageSchema[K]);
+    });
   }
 
   /**
@@ -1405,16 +1452,18 @@ export class StorageService {
     predicate: (item: StorageSchema[K] extends Array<infer U> ? U : never) => boolean,
     updates: Partial<StorageSchema[K] extends Array<infer U> ? U : never>
   ): Promise<void> {
-    const current = (await this.get(key)) as unknown[];
-    if (!Array.isArray(current)) {
-      return;
-    }
-    const updated = current.map((item) =>
-      predicate(item as StorageSchema[K] extends Array<infer U> ? U : never)
-        ? Object.assign({}, item, updates)
-        : item
-    );
-    await this.set(key, updated as StorageSchema[K]);
+    return this.withRmwLock(async () => {
+      const current = (await this.get(key)) as unknown[];
+      if (!Array.isArray(current)) {
+        return;
+      }
+      const updated = current.map((item) =>
+        predicate(item as StorageSchema[K] extends Array<infer U> ? U : never)
+          ? Object.assign({}, item, updates)
+          : item
+      );
+      await this.set(key, updated as StorageSchema[K]);
+    });
   }
 
   /**
@@ -1667,6 +1716,8 @@ export class StorageService {
   onExtensionUnload(): void {
     log.info('Extension unload detected - clearing all sensitive data');
     this.storageAvailable = false;
+    this.initialized = false;
+    this.initPromise = null;
     if (this.writeDebounceTimer) {
       clearTimeout(this.writeDebounceTimer);
       this.writeDebounceTimer = null;
@@ -1679,11 +1730,10 @@ export class StorageService {
     this.pendingWrites.clear();
     this.pendingResolvers.splice(0).forEach(({ resolve }) => resolve());
 
-    // Clear encryption keys
-    clearEncryptionKeys();
-
-    // Clear session secrets (API keys)
-    this.clearSessionSecrets();
+    // Clear in-memory encryption key handles & session secrets only;
+    // chrome.storage.session persists encrypted seeds across idle MV3 suspends.
+    suspendInMemoryKeys();
+    this.clearMemorySessionSecrets();
 
     // Clear cache
     this.cache.clear();

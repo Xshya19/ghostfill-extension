@@ -12,13 +12,16 @@
  */
 import {
   AnimatePresence,
-  motion,
+  m as motion,
   useReducedMotion,
   type Transition,
   type Variants,
 } from 'framer-motion';
-import { Info, Loader2 } from 'lucide-react';
-import React, { useEffect, useId, useRef } from 'react';
+import { AlertTriangle, CheckCircle2, Info, Loader2 } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { useSiblingIsolation } from './useSiblingIsolation';
+
+export { useSiblingIsolation } from './useSiblingIsolation';
 
 /** Short surface entrance; frequent control feedback belongs to CSS. */
 export const tweenSurface: Transition = {
@@ -351,9 +354,12 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const generatedTitleId = useId();
   const descriptionId = useId();
+  const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useSiblingIsolation(open, overlayRef);
 
   useEffect(() => {
     if (!open) {
@@ -405,6 +411,7 @@ export const Modal: React.FC<ModalProps> = ({
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={overlayRef}
           className="gf-modal__overlay"
           onClick={onClose}
           initial={{ opacity: 0 }}
@@ -458,16 +465,32 @@ export const Spinner: React.FC<SpinnerProps> = ({ size = 18, className, label = 
   </span>
 );
 
-/* ── Toast ──────────────────────────────────────────────────────────────── */
+/* ── Toast (Sonner-grade feedback capsule) ─────────────────────────────── */
+
+export type ToastTone = 'info' | 'success' | 'warning' | 'danger';
 
 export interface ToastProps {
   message: string | null;
   revision?: number;
+  tone?: ToastTone;
+  onDismiss?: () => void;
+  onPauseChange?: (paused: boolean) => void;
 }
 
-/** One nonblocking capsule; repeated feedback updates the persistent live region. */
-export const Toast: React.FC<ToastProps> = ({ message, revision }) => {
+/** One nonblocking capsule with hover-pause, swipe/click dismiss, and live announcements. */
+export const Toast: React.FC<ToastProps> = ({
+  message,
+  revision,
+  tone = 'info',
+  onDismiss,
+  onPauseChange,
+}) => {
   const reducedMotion = useReducedMotion();
+  const ToneIcon = tone === 'success' ? CheckCircle2 : tone === 'info' ? Info : AlertTriangle;
+  const interactive = Boolean(onDismiss);
+  const swipeStartRef = useRef<{ y: number; time: number } | null>(null);
+  const swipeDismissedRef = useRef(false);
+
   return (
     <>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -477,7 +500,11 @@ export const Toast: React.FC<ToastProps> = ({ message, revision }) => {
         <AnimatePresence>
           {message && (
             <motion.div
-              className="gf-toast"
+              className={cx(
+                'gf-toast',
+                tone !== 'info' && `gf-toast--${tone}`,
+                interactive && 'gf-toast--dismissible'
+              )}
               initial={{
                 opacity: 0,
                 transform: reducedMotion ? 'none' : 'translateY(8px) scale(0.98)',
@@ -493,14 +520,114 @@ export const Toast: React.FC<ToastProps> = ({ message, revision }) => {
                 duration: reducedMotion ? 0.08 : 0.2,
                 ease: [0.16, 1, 0.3, 1],
               }}
+              onPointerDown={
+                interactive && !reducedMotion
+                  ? (e) => {
+                      swipeDismissedRef.current = false;
+                      swipeStartRef.current = { y: e.clientY, time: Date.now() };
+                    }
+                  : undefined
+              }
+              onPointerMove={
+                interactive && !reducedMotion
+                  ? (e) => {
+                      const start = swipeStartRef.current;
+                      if (!start || swipeDismissedRef.current) {
+                        return;
+                      }
+                      const dy = e.clientY - start.y;
+                      const dt = Math.max(1, Date.now() - start.time);
+                      if (dy > 16 || (dy > 6 && (dy / dt) * 1000 > 140)) {
+                        swipeDismissedRef.current = true;
+                        swipeStartRef.current = null;
+                        onDismiss?.();
+                      }
+                    }
+                  : undefined
+              }
+              onPointerUp={() => {
+                swipeStartRef.current = null;
+              }}
+              onPointerCancel={() => {
+                swipeStartRef.current = null;
+              }}
+              onMouseEnter={() => onPauseChange?.(true)}
+              onMouseLeave={() => onPauseChange?.(false)}
+              onFocus={() => onPauseChange?.(true)}
+              onBlur={() => onPauseChange?.(false)}
+              onClick={
+                interactive
+                  ? () => {
+                      if (swipeDismissedRef.current) {
+                        swipeDismissedRef.current = false;
+                        return;
+                      }
+                      onDismiss?.();
+                    }
+                  : undefined
+              }
             >
-              <Info className="gf-toast__icon" size={18} />
+              <ToneIcon className="gf-toast__icon" size={18} aria-hidden="true" />
               <span className="gf-toast__message">{message}</span>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
     </>
+  );
+};
+
+/* ── Tooltip (Radix-style accessible quick-hint) ────────────────────────── */
+
+export interface TooltipProps {
+  content: React.ReactNode;
+  children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
+  side?: 'top' | 'bottom';
+  className?: string;
+}
+
+/** Accessible hover/focus tooltip for compact icon controls. */
+export const Tooltip: React.FC<TooltipProps> = ({
+  content,
+  children,
+  side = 'bottom',
+  className,
+}) => {
+  const [open, setOpen] = useState(false);
+  const tooltipId = useId();
+  const childWithAria = React.cloneElement(children, {
+    'aria-describedby': open ? tooltipId : children.props['aria-describedby'],
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+      setOpen(true);
+      children.props.onMouseEnter?.(e);
+    },
+    onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
+      setOpen(false);
+      children.props.onMouseLeave?.(e);
+    },
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      setOpen(true);
+      children.props.onFocus?.(e);
+    },
+    onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      setOpen(false);
+      children.props.onBlur?.(e);
+    },
+  });
+
+  return (
+    <span className={cx('gf-tooltip-anchor', className)}>
+      {childWithAria}
+      {open && (
+        <span
+          id={tooltipId}
+          role="tooltip"
+          className={cx('gf-tooltip', side === 'top' && 'gf-tooltip--top')}
+        >
+          {content}
+        </span>
+      )}
+    </span>
   );
 };
 

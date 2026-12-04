@@ -30,6 +30,7 @@ describe('background command registration', () => {
         },
         setInitialized() {},
         setActiveInitPromise() {},
+        ensureInitialized: async () => {},
       },
       './messageHandler': { setupMessageHandler() {} },
       './notifications': { initNotifications() {} },

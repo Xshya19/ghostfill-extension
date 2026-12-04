@@ -1,3 +1,4 @@
+import { isElementSafelyVisible } from '../../shared/elementVisibility';
 import { FormInputElement, FrameworkType } from '../../types/form.types';
 import { getRandomInt } from '../../utils/encryption';
 import { createLogger } from '../../utils/logger';
@@ -64,15 +65,7 @@ function safeQuerySelector<T extends Element>(root: ParentNode, selector: string
 
 export class VisibilityEngine {
   static isVisible(element: HTMLElement): boolean {
-    if (!element.isConnected) {
-      return false;
-    }
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return false;
-    }
-    const style = window.getComputedStyle(element);
-    return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    return isElementSafelyVisible(element, { opacityMin: 0.01 });
   }
   static isVisibleRelaxed(element: HTMLElement): boolean {
     if (!element.isConnected) {

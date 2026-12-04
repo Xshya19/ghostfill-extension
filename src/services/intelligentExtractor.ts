@@ -951,8 +951,7 @@ export function extractAll(
         gate.cls === 'invitation' ||
         gate.cls === 'password-reset')
     ) {
-      intentResult.intent =
-        gate.cls === 'magic-login' ? 'magic-link-login' : gate.cls;
+      intentResult.intent = gate.cls === 'magic-login' ? 'magic-link-login' : gate.cls;
     }
     if (cogLink?.url && tradLink?.url && cogLink.url !== tradLink.url) {
       log.info(

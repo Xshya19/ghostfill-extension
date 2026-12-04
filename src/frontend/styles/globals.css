@@ -44,39 +44,40 @@
   --gf-card-rgb: 255, 255, 255;
   --gf-card-elevated: #ffffff;
   /* Layered web glass: clear controls, readable panels, and a lit rim. */
-  --gf-glass: rgba(255, 255, 255, 0.62);
-  --gf-glass-clear: rgba(255, 255, 255, 0.18);
-  --gf-glass-solid: #f5f5f7;
-  --gf-glass-border: rgba(255, 255, 255, 0.72);
-  --gf-glass-highlight: rgba(255, 255, 255, 0.78);
-  --gf-glass-shadow: 0 8px 24px rgba(29, 38, 54, 0.07), 0 1px 3px rgba(29, 38, 54, 0.04);
+  --gf-glass: rgba(255, 255, 255, 0.66);
+  --gf-glass-clear: rgba(255, 255, 255, 0.2);
+  --gf-glass-solid: #f4f6f9;
+  --gf-glass-border: rgba(255, 255, 255, 0.78);
+  --gf-glass-highlight: rgba(255, 255, 255, 0.85);
+  --gf-glass-shadow: 0 8px 24px rgba(24, 34, 52, 0.08), 0 1px 3px rgba(24, 34, 52, 0.04);
   --gf-glass-blur: 24px;
   --gf-glass-saturate: 165%;
   --gf-glass-panel: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.94),
     rgba(255, 255, 255, 0.82) 60%,
-    rgba(255, 255, 255, 0.86)
+    rgba(255, 255, 255, 0.88)
   );
   --gf-glass-control:
-    radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.42), transparent 65%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.22));
+    radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.48), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.26));
   --gf-glass-control-hover:
-    radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.54), transparent 65%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.34));
-  --gf-glass-content: rgba(255, 255, 255, 0.56);
-  --gf-glass-content-strong: rgba(255, 255, 255, 0.9);
-  --gf-glass-elevated: rgba(250, 251, 253, 0.94);
-  --gf-glass-elevated-shadow: 0 20px 48px rgba(29, 41, 61, 0.18), 0 4px 12px rgba(29, 41, 61, 0.08);
-  --gf-glass-control-shadow: 0 1px 3px rgba(29, 38, 54, 0.07);
-  --gf-glass-stroke: rgba(60, 67, 80, 0.16);
+    radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.62), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.42));
+  --gf-glass-content: rgba(255, 255, 255, 0.6);
+  --gf-glass-content-strong: rgba(255, 255, 255, 0.92);
+  --gf-glass-elevated: rgba(251, 252, 254, 0.95);
+  --gf-glass-elevated-shadow: 0 20px 48px rgba(24, 36, 56, 0.16), 0 4px 12px rgba(24, 36, 56, 0.07);
+  --gf-glass-control-shadow: 0 1px 3px rgba(24, 34, 52, 0.07);
+  --gf-glass-stroke: rgba(54, 62, 76, 0.16);
   --gf-switch-thumb: #ffffff;
-  --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  --gf-glass-accent: linear-gradient(155deg, rgba(0, 88, 188, 0.94), rgba(0, 69, 155, 0.89));
+  --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --gf-glass-accent: linear-gradient(155deg, rgba(0, 96, 202, 0.95), rgba(0, 72, 162, 0.92));
   --gf-ambient-canvas:
-    radial-gradient(ellipse at 0% 0%, rgba(111, 158, 218, 0.12), transparent 55%),
-    radial-gradient(ellipse at 100% 100%, rgba(131, 179, 185, 0.09), transparent 55%),
-    linear-gradient(135deg, #e9edf3, #f2f3f5 52%, #e9eff2);
+    radial-gradient(ellipse at 0% 0%, rgba(10, 132, 255, 0.11), transparent 52%),
+    radial-gradient(ellipse at 100% 10%, rgba(114, 155, 224, 0.08), transparent 48%),
+    radial-gradient(ellipse at 85% 95%, rgba(62, 168, 178, 0.08), transparent 52%),
+    linear-gradient(140deg, #edf2f8, #f4f6fa 52%, #edf3f8);
 
   /* ── Ink (high-contrast neutral) ──────────────────────────────────────── */
   --gf-ink: #1d1d1f;
@@ -258,35 +259,35 @@
   --gf-card: #2c2c2e;
   --gf-card-rgb: 44, 44, 46;
   --gf-card-elevated: #38383a;
-  --gf-glass: rgba(42, 48, 58, 0.53);
-  --gf-glass-clear: rgba(255, 255, 255, 0.035);
-  --gf-glass-solid: #242426;
-  --gf-glass-border: rgba(255, 255, 255, 0.12);
-  --gf-glass-highlight: rgba(255, 255, 255, 0.2);
-  --gf-glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.26), 0 2px 8px rgba(0, 0, 0, 0.14);
+  --gf-glass: rgba(40, 46, 56, 0.58);
+  --gf-glass-clear: rgba(255, 255, 255, 0.045);
+  --gf-glass-solid: #232428;
+  --gf-glass-border: rgba(255, 255, 255, 0.14);
+  --gf-glass-highlight: rgba(255, 255, 255, 0.22);
+  --gf-glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.16);
   --gf-glass-blur: 26px;
   --gf-glass-saturate: 155%;
-  --gf-glass-panel: linear-gradient(150deg, rgba(57, 60, 68, 0.7), rgba(39, 42, 48, 0.55));
+  --gf-glass-panel: linear-gradient(150deg, rgba(56, 60, 69, 0.74), rgba(38, 41, 48, 0.58));
   --gf-glass-control:
-    radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.09), transparent 65%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+    radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.1), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
   --gf-glass-control-hover:
-    radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.14), transparent 65%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
-  --gf-glass-content: rgba(43, 46, 53, 0.68);
-  --gf-glass-content-strong: rgba(43, 46, 53, 0.88);
-  --gf-glass-elevated: rgba(42, 45, 52, 0.96);
-  --gf-glass-elevated-shadow: 0 20px 48px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.22);
-  --gf-glass-control-shadow: 0 2px 6px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.08);
-  --gf-glass-stroke: rgba(255, 255, 255, 0.1);
+    radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.16), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  --gf-glass-content: rgba(40, 44, 52, 0.72);
+  --gf-glass-content-strong: rgba(42, 46, 54, 0.9);
+  --gf-glass-elevated: rgba(38, 42, 50, 0.96);
+  --gf-glass-elevated-shadow: 0 20px 48px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.24);
+  --gf-glass-control-shadow: 0 2px 6px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.09);
+  --gf-glass-stroke: rgba(255, 255, 255, 0.12);
   --gf-switch-thumb: #f5f5f7;
-  --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
-  --gf-glass-accent: linear-gradient(155deg, rgba(20, 116, 220, 0.89), rgba(0, 79, 177, 0.9));
+  --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  --gf-glass-accent: linear-gradient(155deg, rgba(24, 122, 232, 0.92), rgba(0, 82, 184, 0.94));
   --gf-ambient-canvas:
-    radial-gradient(ellipse at 0% 5%, rgba(38, 103, 178, 0.27), transparent 56%),
-    radial-gradient(ellipse at 100% 10%, rgba(101, 78, 116, 0.13), transparent 46%),
-    radial-gradient(ellipse at 90% 95%, rgba(42, 129, 143, 0.18), transparent 56%),
-    linear-gradient(125deg, #1d222c, #1c1c1e 48%, #1c252b);
+    radial-gradient(ellipse at 0% 5%, rgba(10, 132, 255, 0.22), transparent 54%),
+    radial-gradient(ellipse at 100% 8%, rgba(88, 110, 192, 0.14), transparent 46%),
+    radial-gradient(ellipse at 88% 96%, rgba(42, 148, 156, 0.14), transparent 54%),
+    linear-gradient(135deg, #161920, #1c1c1e 50%, #171f27);
 
   /* High-contrast neutral ink. */
   --gf-ink: #f5f5f7;
@@ -463,7 +464,7 @@
     background-color var(--gf-dur-fast) var(--gf-ease);
 }
 
-.gf-btn:hover {
+.gf-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--gf-line-2);
   box-shadow:
@@ -494,12 +495,12 @@
   border-color: transparent;
 }
 
-.gf-btn--primary:hover {
-  filter: brightness(1.06);
-  border-color: transparent;
+.gf-btn--primary:hover:not(:disabled) {
+  background: var(--gf-primary-fill-deep);
+  border-color: rgba(255, 255, 255, 0.3);
   box-shadow:
-    0 12px 28px -10px rgba(var(--gf-primary-rgb), 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    0 10px 24px -8px rgba(var(--gf-primary-rgb), 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .gf-btn--danger {
@@ -511,8 +512,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.gf-btn--danger:hover {
-  filter: brightness(1.06);
+.gf-btn--danger:hover:not(:disabled) {
+  background: var(--gf-danger-fill-deep);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .gf-btn--success {
@@ -524,8 +526,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-.gf-btn--success:hover {
-  filter: brightness(1.05);
+.gf-btn--success:hover:not(:disabled) {
+  filter: saturate(1.08);
 }
 
 .gf-btn--warning {
@@ -537,8 +539,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-.gf-btn--warning:hover {
-  filter: brightness(1.05);
+.gf-btn--warning:hover:not(:disabled) {
+  filter: saturate(1.08);
 }
 
 .gf-btn--soft {
@@ -575,7 +577,7 @@
   box-shadow: none;
 }
 
-.gf-btn--ghost:hover {
+.gf-btn--ghost:hover:not(:disabled) {
   background: rgba(var(--gf-ink-rgb), 0.06);
   box-shadow: none;
 }
@@ -616,7 +618,7 @@
     color var(--gf-dur-fast) var(--gf-ease);
 }
 
-.gf-icon-btn:hover {
+.gf-icon-btn:hover:not(:disabled) {
   color: var(--gf-ink);
   border-color: var(--gf-line-2);
   transform: translateY(-1px);
@@ -775,6 +777,7 @@
   font-family: var(--gf-font-body);
   font-size: 14px;
   color: var(--gf-ink);
+  caret-color: var(--gf-primary);
   border: var(--gf-border);
   transition:
     border-color var(--gf-dur-fast) var(--gf-ease),
@@ -786,9 +789,13 @@
 }
 
 .gf-input:focus {
-  outline: none;
+  outline: 2px solid transparent;
   background: var(--gf-surface);
   border-color: var(--gf-primary);
+}
+
+.gf-input:focus-visible {
+  box-shadow: 0 0 0 3px rgba(var(--gf-primary-rgb), 0.18);
 }
 
 .gf-input:disabled {
@@ -1081,14 +1088,32 @@
   min-width: 0;
   min-height: 48px;
   max-width: 100%;
-  padding: 11px 16px;
-  font: 580 12.5px/1.4 var(--gf-font-body);
+  padding: 10px 16px;
+  font: 560 12.5px/1.4 var(--gf-font-body);
+  letter-spacing: -0.005em;
   color: var(--gf-ink);
   background: var(--gf-glass-solid);
   border: 1px solid var(--gf-glass-stroke);
-  border-radius: 24px;
-  box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
+  border-radius: 999px;
+  box-shadow: var(--gf-glass-elevated-shadow), var(--gf-glass-inner);
   transform-origin: center bottom;
+}
+
+.gf-toast--success {
+  border-color: rgba(var(--gf-mint-rgb), 0.34);
+}
+
+.gf-toast--warning {
+  border-color: rgba(var(--gf-amber-rgb), 0.36);
+}
+
+.gf-toast--danger {
+  border-color: rgba(var(--gf-coral-rgb), 0.36);
+}
+
+.gf-toast--dismissible {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .gf-toast__icon {
@@ -1097,9 +1122,50 @@
   stroke-width: 1.8;
 }
 
+.gf-toast--success .gf-toast__icon {
+  color: var(--gf-mint-text);
+}
+
+.gf-toast--warning .gf-toast__icon {
+  color: var(--gf-amber-text);
+}
+
+.gf-toast--danger .gf-toast__icon {
+  color: var(--gf-coral-text);
+}
+
 .gf-toast__message {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* ── TOOLTIP (Radix-style instant hint) ────────────────────────────────── */
+.gf-tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gf-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--gf-glass-elevated);
+  border: 1px solid var(--gf-glass-stroke);
+  box-shadow: var(--gf-glass-elevated-shadow), var(--gf-glass-inner);
+  color: var(--gf-ink);
+  font: 560 11px/1.3 var(--gf-font-body);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.gf-tooltip--top {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 /* ── EMPTY STATE / SPINNER / DIVIDER ──────────────────────────────────── */

@@ -74,6 +74,21 @@ if (typeof window !== 'undefined') {
 // Plain-text / regex sanitizers (zero DOM dependency)
 // ═══════════════════════════════════════════════════════════════════
 
+const INVISIBLE_SMUGGLING_CHARS_RE =
+  /(?:\u034F|\u200D|[\u00AD\u061C\u115F\u1160\u180E\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFEFF\uFFA0\u{E0000}-\u{E007F}])/gu;
+
+/**
+ * Strip invisible, zero-width, bidi-control, Hangul-filler, and Unicode Tag
+ * characters used in ASCII/Unicode smuggling attacks while preserving normal
+ * whitespace (ASCII spaces, tabs, newlines, NBSP) and real script characters.
+ */
+export function stripInvisibleSmugglingChars(text: string): string {
+  if (!text || typeof text !== 'string') {
+    return '';
+  }
+  return text.replace(INVISIBLE_SMUGGLING_CHARS_RE, '');
+}
+
 /**
  * Sanitize text content (strip all HTML)
  */

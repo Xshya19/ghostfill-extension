@@ -12,10 +12,11 @@ pub fn sigmoid(x: f32) -> f32 {
 
 #[inline(always)]
 pub fn gelu_approx(x: f32) -> f32 {
-    0.5 * x * (1.0 + (0.79788456 * (x + 0.044715 * x * x * x)).tanh())
+    0.5 * x * (1.0 + (0.797_884_6 * (x + 0.044715 * x * x * x)).tanh())
 }
 
 #[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
 pub fn rms_norm_residual_into(
     res_a: &[f32],
     res_a_off: usize,
@@ -43,21 +44,21 @@ pub fn rms_norm_residual_into(
 pub fn softmax_in_place(arr: &mut [f32], len: usize, temperature: f32) {
     let t = temperature.max(0.1);
     let mut max_v = f32::NEG_INFINITY;
-    for i in 0..len {
-        let s = arr[i] / t;
+    for &val in arr.iter().take(len) {
+        let s = val / t;
         if s > max_v {
             max_v = s;
         }
     }
     let mut sum = 0.0f32;
-    for i in 0..len {
-        let e = (arr[i] / t - max_v).exp();
-        arr[i] = e;
+    for val in arr.iter_mut().take(len) {
+        let e = (*val / t - max_v).exp();
+        *val = e;
         sum += e;
     }
     let inv = if sum > 0.0 { 1.0 / sum } else { 1.0 };
-    for i in 0..len {
-        arr[i] *= inv;
+    for val in arr.iter_mut().take(len) {
+        *val *= inv;
     }
 }
 
@@ -121,7 +122,11 @@ pub fn pointwise_glu_residual_norm(
         }
         let inv_rms = 1.0 / (sq / (D_MODEL as f32) + 1e-5).sqrt();
         for d in 0..D_MODEL {
-            let g = if d < norm1_gamma.len() { norm1_gamma[d] } else { 1.0 };
+            let g = if d < norm1_gamma.len() {
+                norm1_gamma[d]
+            } else {
+                1.0
+            };
             x1_out[x_off + d] = x1_out[x_off + d] * inv_rms * g;
         }
     }
@@ -157,7 +162,7 @@ pub fn multi_head_attention_into(
             let q7 = qkv[q_base + 7];
             let bias_base = h * 15;
 
-            for s in 0..seq_len {
+            for (s, score) in scores.iter_mut().enumerate().take(seq_len) {
                 let k_base = s * D_MODEL * 3 + D_MODEL + h_off;
                 let dot = q0 * qkv[k_base]
                     + q1 * qkv[k_base + 1]
@@ -168,8 +173,8 @@ pub fn multi_head_attention_into(
                     + q6 * qkv[k_base + 6]
                     + q7 * qkv[k_base + 7];
                 let diff = (s as isize) - (t as isize);
-                let rel = ((diff.max(-7).min(7) + 7) as usize);
-                scores[s] = dot * head_scale + rel_pos_bias[bias_base + rel];
+                let rel = (diff.clamp(-7, 7) + 7) as usize;
+                *score = dot * head_scale + rel_pos_bias[bias_base + rel];
             }
 
             softmax_in_place(&mut scores, seq_len, 1.0);
@@ -183,8 +188,7 @@ pub fn multi_head_attention_into(
             let mut o6 = 0.0f32;
             let mut o7 = 0.0f32;
 
-            for s in 0..seq_len {
-                let w = scores[s];
+            for (s, &w) in scores.iter().enumerate().take(seq_len) {
                 let v_base = s * D_MODEL * 3 + D_MODEL * 2 + h_off;
                 o0 += w * qkv[v_base];
                 o1 += w * qkv[v_base + 1];

@@ -10,7 +10,10 @@ pub struct NetworkResponseClassification {
 }
 
 #[wasm_bindgen]
-pub fn classify_http_network_response_fast(status_code: u16, error_message: &str) -> NetworkResponseClassification {
+pub fn classify_http_network_response_fast(
+    status_code: u16,
+    error_message: &str,
+) -> NetworkResponseClassification {
     let lower_msg = error_message.to_lowercase();
 
     // 1. Not Found (404) -> Normal empty inbox or missing message (not retryable failure)

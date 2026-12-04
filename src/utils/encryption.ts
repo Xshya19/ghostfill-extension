@@ -180,16 +180,7 @@ export function secureClearString(strRef: { value: string }): void {
  * @security Call immediately after use or on session end
  */
 export function secureClearKeys(): void {
-  if (sessionKeySalt) {
-    const randomSalt = crypto.getRandomValues(new Uint8Array(sessionKeySalt.length));
-    sessionKeySalt.set(randomSalt);
-    sessionKeySalt = null;
-  }
-
-  sessionKey = null;
-  masterKey = null;
-  sessionKeyExpiration = null;
-  derivedKeyCache.clear();
+  suspendInMemoryKeys();
 
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) {
     try {
@@ -201,7 +192,24 @@ export function secureClearKeys(): void {
     }
   }
 
-  log.debug('Encryption keys securely cleared from memory');
+  log.debug('Encryption keys securely cleared from memory and session storage');
+}
+
+/**
+ * Clears in-memory key handles without deleting chrome.storage.session seeds.
+ * Used on MV3 service worker idle suspend so session keys survive wakeups.
+ */
+export function suspendInMemoryKeys(): void {
+  if (sessionKeySalt) {
+    const randomSalt = crypto.getRandomValues(new Uint8Array(sessionKeySalt.length));
+    sessionKeySalt.set(randomSalt);
+    sessionKeySalt = null;
+  }
+
+  sessionKey = null;
+  masterKey = null;
+  sessionKeyExpiration = null;
+  derivedKeyCache.clear();
 }
 
 /**
@@ -619,10 +627,11 @@ export function clearEncryptionKeys(): void {
 }
 
 /**
- * Handles extension unload - clears all encryption material
+ * Handles extension suspension - clears in-memory encryption material while preserving
+ * chrome.storage.session key seeds across idle MV3 worker restarts.
  */
 export function onExtensionUnload(): void {
-  clearEncryptionKeys();
+  suspendInMemoryKeys();
   log.info('Encryption cleaned up on extension unload');
 }
 

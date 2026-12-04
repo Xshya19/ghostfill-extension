@@ -28,12 +28,6 @@ class ClipboardService {
     type: 'password' | 'otp' | 'email' | 'default' = 'default',
     autoClearMs?: number
   ): Promise<boolean> {
-    // Clear any existing timer
-    if (this.clearTimer) {
-      clearTimeout(this.clearTimer);
-      this.clearTimer = null;
-    }
-
     try {
       const success =
         typeof document === 'undefined'
@@ -44,6 +38,10 @@ class ClipboardService {
         return false;
       }
 
+      if (this.clearTimer) {
+        clearTimeout(this.clearTimer);
+        this.clearTimer = null;
+      }
       this.scheduleAutoClear(type, autoClearMs);
       return true;
     } catch (error) {

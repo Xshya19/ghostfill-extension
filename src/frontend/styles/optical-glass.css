@@ -75,15 +75,17 @@ body:has(.options-app) {
 }
 
 .options-app .options-save-indicator {
-  transition:
-    opacity 180ms var(--gf-ease),
-    transform 180ms var(--gf-ease);
+  animation: gf-save-indicator-in 180ms var(--gf-ease) both;
 }
 
-@starting-style {
-  .options-app .options-save-indicator {
+@keyframes gf-save-indicator-in {
+  from {
     opacity: 0;
     transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -127,11 +129,16 @@ body:has(.options-app) {
 .app .hub-email-panel > .inbox-section .inbox-item {
   background: transparent;
   border-color: transparent;
+  transition: background-color var(--gf-dur-fast) var(--gf-ease);
+}
+
+.app .hub-email-panel > .inbox-section .inbox-item[data-unread='true'] {
+  background: rgba(var(--gf-primary-rgb), 0.032);
 }
 
 .app .hub-email-panel > .inbox-section .inbox-item:hover,
 .app .hub-email-panel > .inbox-section .inbox-item:focus-within {
-  background: rgba(var(--gf-primary-rgb), 0.045);
+  background: rgba(var(--gf-primary-rgb), 0.06);
 }
 
 .app :is(.inbox-item-subject, .inbox-subject-default) {
@@ -196,10 +203,19 @@ body:has(.options-app) {
 }
 
 .app :is(.hub-email-selector-bg, .alias-tab-bg, .alias-view-toggle-btn--active) {
-  background: var(--gf-lens-fill-hover);
+  background: var(--gf-surface);
+  border-color: var(--gf-glass-border);
   box-shadow:
-    0 3px 9px rgba(20, 43, 75, 0.12),
+    0 2px 8px rgba(20, 43, 75, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.06),
     inset 0 1px 0 var(--gf-lens-specular);
+}
+
+[data-theme='dark']
+  .app
+  :is(.hub-email-selector-bg, .alias-tab-bg, .alias-view-toggle-btn--active) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .app :is(.header, .detail-view-header),
@@ -559,10 +575,16 @@ body:has(.options-app) {
   --gf-glass-control-shadow: none;
 }
 
+.app .email-avatar-logo {
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(var(--gf-ink-rgb), 0.08);
+}
+
 [data-theme='light'] .app :is(.identity-icon, .inbox-item-avatar, .email-viewer-avatar) {
-  border-color: transparent;
-  background: rgba(var(--gf-primary-rgb), 0.075);
-  box-shadow: none;
+  border-color: rgba(var(--gf-primary-rgb), 0.1);
+  background: rgba(var(--gf-primary-rgb), 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 [data-theme='light'] .app .identity-icon.password {
@@ -800,6 +822,7 @@ body:has(.options-app) {
 
 @media (prefers-reduced-motion: reduce) {
   .options-app .options-save-indicator {
+    animation: none;
     transform: none;
     transition: none;
   }

@@ -5,6 +5,7 @@ pub mod field_intelligence;
 pub mod generator;
 pub mod link_analysis;
 pub mod network_traffic;
+pub mod neural_engine;
 pub mod password;
 pub mod pointer;
 pub mod polling;
@@ -12,7 +13,6 @@ pub mod tokenizer;
 pub mod validation;
 pub mod weight_decoder;
 
-use wasm_bindgen::prelude::*;
 pub use action::*;
 pub use anti_pattern::*;
 pub use encoder::*;
@@ -20,11 +20,13 @@ pub use field_intelligence::*;
 pub use generator::*;
 pub use link_analysis::*;
 pub use network_traffic::*;
+pub use neural_engine::*;
 pub use password::*;
 pub use pointer::*;
 pub use polling::*;
 pub use tokenizer::*;
 pub use validation::*;
+use wasm_bindgen::prelude::*;
 pub use weight_decoder::*;
 
 #[wasm_bindgen]

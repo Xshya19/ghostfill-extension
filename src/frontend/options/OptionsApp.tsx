@@ -1,3 +1,4 @@
+import { LazyMotion, MotionConfig, domAnimation } from 'framer-motion';
 import { Sun, Moon, Search, X, Check, AlertCircle, Clock, Loader2 } from 'lucide-react';
 import React, { useState, useEffect, useCallback, useRef, useMemo, useId } from 'react';
 
@@ -8,7 +9,7 @@ import { APP_VERSION } from '../../utils/core';
 import { createLogger } from '../../utils/logger';
 import { t } from '../i18n';
 import { GhostLogo } from '../popup/components/SharedComponents';
-import { Button } from '../ui';
+import { Button, useSiblingIsolation } from '../ui';
 
 import {
   AboutTab,
@@ -59,14 +60,51 @@ const EMPTY_MODAL: ConfirmModalState = {
   type: 'warning',
 };
 
-const TAB_ORDER: Array<{ id: TabId; labelKey: string; hintKey: string }> = [
-  { id: 'general', labelKey: 'tabGeneral', hintKey: 'tabGeneralHint' },
-  { id: 'email', labelKey: 'tabEmail', hintKey: 'tabEmailHint' },
-  { id: 'password', labelKey: 'tabPasswords', hintKey: 'tabPasswordHint' },
-  { id: 'automation', labelKey: 'tabAutomation', hintKey: 'tabAutomationHint' },
-  { id: 'privacy', labelKey: 'tabPrivacy', hintKey: 'tabPrivacyHint' },
-  { id: 'advanced', labelKey: 'tabAdvanced', hintKey: 'tabAdvancedHint' },
-  { id: 'about', labelKey: 'tabAbout', hintKey: 'tabAboutHint' },
+const TAB_ORDER: Array<{ id: TabId; labelKey: string; hintKey: string; keywords: string }> = [
+  {
+    id: 'general',
+    labelKey: 'tabGeneral',
+    hintKey: 'tabGeneralHint',
+    keywords:
+      'theme dark light system appearance floating button notifications onboarding tutorial',
+  },
+  {
+    id: 'email',
+    labelKey: 'tabEmail',
+    hintKey: 'tabEmailHint',
+    keywords:
+      'disposable temporary gmail oauth client id custom domain api endpoint polling interval health',
+  },
+  {
+    id: 'password',
+    labelKey: 'tabPasswords',
+    hintKey: 'tabPasswordHint',
+    keywords: 'password length uppercase lowercase numbers symbols characters strength defaults',
+  },
+  {
+    id: 'automation',
+    labelKey: 'tabAutomation',
+    hintKey: 'tabAutomationHint',
+    keywords: 'otp autofill activation links keyboard shortcuts keybindings chrome extensions',
+  },
+  {
+    id: 'privacy',
+    labelKey: 'tabPrivacy',
+    hintKey: 'tabPrivacyHint',
+    keywords: 'history retention days clear close privacy data',
+  },
+  {
+    id: 'advanced',
+    labelKey: 'tabAdvanced',
+    hintKey: 'tabAdvancedHint',
+    keywords: 'debug logging console export import backup json reset clear all data danger',
+  },
+  {
+    id: 'about',
+    labelKey: 'tabAbout',
+    hintKey: 'tabAboutHint',
+    keywords: 'version release update storage quota license github issues',
+  },
 ];
 
 // ═══════════════════════════════════════════════════════════════
@@ -251,52 +289,17 @@ function useModalFocusTrap(
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      previouslyFocused?.focus();
+      if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus();
+      } else {
+        document
+          .querySelector<HTMLElement>(
+            '.command-palette-trigger-btn, .sidebar-nav-item[aria-current="page"], #main-content'
+          )
+          ?.focus();
+      }
     };
   }, [isOpen, modalRef, onClose]);
-}
-
-/** Isolates modal siblings from both keyboard and assistive technology focus. */
-function useSiblingIsolation(
-  isOpen: boolean,
-  overlayRef: React.RefObject<HTMLElement | null>
-): void {
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const overlay = overlayRef.current;
-    const parent = overlay?.parentElement;
-    if (!overlay || !parent) {
-      return;
-    }
-
-    const siblings = Array.from(parent.children).filter(
-      (child): child is HTMLElement => child !== overlay
-    );
-    const previous = siblings.map((sibling) => ({
-      sibling,
-      inert: sibling.inert,
-      ariaHidden: sibling.getAttribute('aria-hidden'),
-    }));
-
-    siblings.forEach((sibling) => {
-      sibling.inert = true;
-      sibling.setAttribute('aria-hidden', 'true');
-    });
-
-    return () => {
-      previous.forEach(({ sibling, inert, ariaHidden }) => {
-        sibling.inert = inert;
-        if (ariaHidden === null) {
-          sibling.removeAttribute('aria-hidden');
-        } else {
-          sibling.setAttribute('aria-hidden', ariaHidden);
-        }
-      });
-    };
-  }, [isOpen, overlayRef]);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -355,7 +358,7 @@ const ConfirmModal: React.FC<{
   return (
     /* Backdrop clicks are a pointer convenience; Escape and the focus trap
        provide the keyboard path. */
-    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions */
+    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
     <div
       ref={overlayRef}
       className="modal-overlay"
@@ -365,7 +368,7 @@ const ConfirmModal: React.FC<{
         }
       }}
     >
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      {}
       <div
         ref={modalRef}
         className="modal-content liquid-glass"
@@ -445,7 +448,11 @@ const OptionsApp: React.FC = () => {
       return;
     }
     previousActiveTabRef.current = activeTab;
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    try {
+      window.scrollTo?.({ top: 0, behavior: 'auto' });
+    } catch {
+      /* ignore in non-browser runtimes */
+    }
   }, [activeTab]);
 
   // ═══════════════════════════════════════════════════════════
@@ -509,6 +516,7 @@ const OptionsApp: React.FC = () => {
         );
       }
       const customDomainKey = (await storageService.getCustomDomainKey()) || '';
+      sessionSecretsRef.current = { customDomainKey };
       setSessionSecrets({
         customDomainKey,
       });
@@ -541,6 +549,29 @@ const OptionsApp: React.FC = () => {
 
   const isSavingRef = useRef(false);
   const pendingSaveRef = useRef(false);
+  const inFlightSettingsSaveRef = useRef<Promise<boolean> | null>(null);
+  const inFlightSecretSaveRef = useRef<Promise<boolean> | null>(null);
+  const pendingFollowUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionSecretsRef = useRef<SessionSecretsState>({ customDomainKey: '' });
+  const pendingSecretValuesRef = useRef<Partial<Record<'customDomainKey', string>>>({});
+  const failedSecretKeyRef = useRef<'customDomainKey' | null>(null);
+
+  // Auto-save when settings change (skip first load)
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const secretSaveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const clearSavedToastTimer = useCallback(() => {
+    if (savedToastTimerRef.current) {
+      clearTimeout(savedToastTimerRef.current);
+      savedToastTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleSavedToastReset = useCallback(() => {
+    clearSavedToastTimer();
+    savedToastTimerRef.current = setTimeout(() => setSaveState('idle'), 2500);
+  }, [clearSavedToastTimer]);
 
   const saveSettings = useCallback(
     async (settingsOverride?: UserSettings, revealValidationErrors = false): Promise<boolean> => {
@@ -549,106 +580,116 @@ const OptionsApp: React.FC = () => {
         return false;
       }
       isSavingRef.current = true;
-      try {
-        const currentSettings = settingsOverride ?? settingsRef.current;
-        const errors = validateSettings(currentSettings);
-        setFormErrors(errors);
-        if (revealValidationErrors || Object.keys(errors).length > 0) {
-          setTouchedFields(ALL_VALIDATED_FIELDS);
-        }
-
-        if (Object.keys(errors).length > 0) {
-          // Appearance is independent of the form fields below. An unfinished
-          // custom provider or invalid number must not trap the popup in the
-          // previous theme while this page already shows the new one.
-          if (
-            hasRuntimeMessaging() &&
-            previousSettingsRef.current?.darkMode !== currentSettings.darkMode
-          ) {
-            try {
-              const themeResponse = await chrome.runtime.sendMessage({
-                action: 'UPDATE_SETTINGS',
-                payload: { darkMode: currentSettings.darkMode },
-              });
-              if (themeResponse?.success && previousSettingsRef.current) {
-                previousSettingsRef.current = {
-                  ...previousSettingsRef.current,
-                  darkMode: currentSettings.darkMode,
-                };
-              } else if (!themeResponse?.success) {
-                log.error('Failed to save theme preference', themeResponse?.error);
-              }
-            } catch (error) {
-              log.error('Failed to save theme preference', error);
-            }
-          }
-          log.error('Validation failed', errors);
-          setSaveState('invalid');
-          return false;
-        }
-
-        // The localhost build is intentionally usable for visual regression and
-        // accessibility checks. It has no extension service worker to persist to,
-        // so keep its save state quiet instead of presenting a false failure.
-        if (!hasRuntimeMessaging()) {
-          previousSettingsRef.current = currentSettings;
-          setSaveState('idle');
-          return true;
-        }
-
+      clearSavedToastTimer();
+      const savePromise = (async (): Promise<boolean> => {
         try {
-          const response = await chrome.runtime.sendMessage({
-            action: 'UPDATE_SETTINGS',
-            payload: currentSettings,
-          });
+          const currentSettings = settingsOverride ?? settingsRef.current;
+          const errors = validateSettings(currentSettings);
+          setFormErrors(errors);
+          if (revealValidationErrors || Object.keys(errors).length > 0) {
+            setTouchedFields(ALL_VALIDATED_FIELDS);
+          }
 
-          if (!response || !response.success) {
-            const reason =
-              response && typeof response.error === 'string' && response.error.length > 0
-                ? `: ${response.error}`
-                : '';
-            log.error(`Failed to save settings: backend rejected${reason}`);
-            setSaveState('failed');
+          if (Object.keys(errors).length > 0) {
+            // Appearance is independent of the form fields below. An unfinished
+            // custom provider or invalid number must not trap the popup in the
+            // previous theme while this page already shows the new one.
+            if (
+              hasRuntimeMessaging() &&
+              previousSettingsRef.current?.darkMode !== currentSettings.darkMode
+            ) {
+              try {
+                const themeResponse = await chrome.runtime.sendMessage({
+                  action: 'UPDATE_SETTINGS',
+                  payload: { darkMode: currentSettings.darkMode },
+                });
+                if (themeResponse?.success && previousSettingsRef.current) {
+                  previousSettingsRef.current = {
+                    ...previousSettingsRef.current,
+                    darkMode: currentSettings.darkMode,
+                  };
+                } else if (!themeResponse?.success) {
+                  log.error('Failed to save theme preference', themeResponse?.error);
+                }
+              } catch (error) {
+                log.error('Failed to save theme preference', error);
+              }
+            }
+            log.error('Validation failed', errors);
+            setSaveState('invalid');
             return false;
           }
 
-          setSaveState('saved');
-          if (savedToastTimerRef.current) {
-            clearTimeout(savedToastTimerRef.current);
+          // The localhost build is intentionally usable for visual regression and
+          // accessibility checks. It has no extension service worker to persist to,
+          // so keep its save state quiet instead of presenting a false failure.
+          if (!hasRuntimeMessaging()) {
+            previousSettingsRef.current = currentSettings;
+            setSaveState('idle');
+            return true;
           }
-          savedToastTimerRef.current = setTimeout(() => setSaveState('idle'), 2500);
-          previousSettingsRef.current = { ...currentSettings };
-          return true;
-        } catch (error) {
-          log.error('Failed to save settings', error);
-          setSaveState('failed');
-          return false;
+
+          try {
+            const response = await chrome.runtime.sendMessage({
+              action: 'UPDATE_SETTINGS',
+              payload: currentSettings,
+            });
+
+            if (!response || !response.success) {
+              const reason =
+                response && typeof response.error === 'string' && response.error.length > 0
+                  ? `: ${response.error}`
+                  : '';
+              log.error(`Failed to save settings: backend rejected${reason}`);
+              failedSecretKeyRef.current = null;
+              setSaveState('failed');
+              return false;
+            }
+
+            failedSecretKeyRef.current = null;
+            setSaveState('saved');
+            scheduleSavedToastReset();
+            previousSettingsRef.current = { ...currentSettings };
+            return true;
+          } catch (error) {
+            log.error('Failed to save settings', error);
+            failedSecretKeyRef.current = null;
+            setSaveState('failed');
+            return false;
+          }
+        } finally {
+          isSavingRef.current = false;
+          if (pendingSaveRef.current) {
+            pendingSaveRef.current = false;
+            pendingFollowUpTimerRef.current = setTimeout(() => {
+              pendingFollowUpTimerRef.current = null;
+              void saveSettings(undefined, false);
+            }, 100);
+          }
         }
+      })();
+      inFlightSettingsSaveRef.current = savePromise;
+      try {
+        return await savePromise;
       } finally {
-        isSavingRef.current = false;
-        if (pendingSaveRef.current) {
-          pendingSaveRef.current = false;
-          setTimeout(() => void saveSettings(undefined, false), 100);
+        if (inFlightSettingsSaveRef.current === savePromise) {
+          inFlightSettingsSaveRef.current = null;
         }
       }
     },
-    []
+    [clearSavedToastTimer, scheduleSavedToastReset]
   );
-
-  // Auto-save when settings change (skip first load)
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const secretSaveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
     return () => {
-      if (savedToastTimerRef.current) {
-        clearTimeout(savedToastTimerRef.current);
-      }
+      clearSavedToastTimer();
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (pendingFollowUpTimerRef.current) {
+        clearTimeout(pendingFollowUpTimerRef.current);
+      }
+
       const timers = secretSaveTimersRef.current;
       for (const k in timers) {
         if (timers[k]) {
@@ -656,7 +697,7 @@ const OptionsApp: React.FC = () => {
         }
       }
     };
-  }, []);
+  }, [clearSavedToastTimer]);
 
   useEffect(() => {
     if (isFirstLoad.current) {
@@ -682,22 +723,25 @@ const OptionsApp: React.FC = () => {
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
+      clearSavedToastTimer();
       // PERMANENT FIX 2026-06-21: surface the pending state immediately
       // so the user sees "Saving…" instead of nothing during the
       // 500ms debounce window. Flips back to idle/saved/failed when
       // saveSettings resolves.
       setSaveState('pending');
       autoSaveTimerRef.current = setTimeout(() => {
+        autoSaveTimerRef.current = null;
         setSaveState('saving');
         void saveSettings(undefined, false);
       }, 500);
       return () => {
         if (autoSaveTimerRef.current) {
           clearTimeout(autoSaveTimerRef.current);
+          autoSaveTimerRef.current = null;
         }
       };
     }
-  }, [settings, loading, loadError, saveSettings]);
+  }, [settings, loading, loadError, saveSettings, clearSavedToastTimer]);
 
   // PERMANENT FIX 2026-06-21: beforeunload guard so unsaved changes
   // don't get lost if the user closes the tab during the debounce.
@@ -750,7 +794,6 @@ const OptionsApp: React.FC = () => {
   // ═══════════════════════════════════════════════════════════
 
   const handleChange = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (key: keyof UserSettings, value: any) => {
       if (key === 'darkMode' && (value === true || value === false || value === 'system')) {
         const nextSettings = { ...settingsRef.current, darkMode: value };
@@ -771,26 +814,128 @@ const OptionsApp: React.FC = () => {
     [loadError, saveSettings]
   );
 
-  const handleSessionSecretChange = useCallback((key: 'customDomainKey', value: string) => {
-    setSessionSecrets((prev) => ({ ...prev, [key]: value }));
-
-    if (secretSaveTimersRef.current[key]) {
-      clearTimeout(secretSaveTimersRef.current[key]);
-    }
-
-    secretSaveTimersRef.current[key] = setTimeout(() => {
+  /** Persist or clear a session-only secret and report save telemetry honestly. */
+  const persistSessionSecret = useCallback(
+    async (key: 'customDomainKey', value: string): Promise<boolean> => {
+      delete pendingSecretValuesRef.current[key];
+      clearSavedToastTimer();
+      setSaveState('saving');
       try {
-        void (value
+        await (value
           ? storageService.setCustomDomainKey(value)
           : storageService.clearSessionSecret(key));
+        failedSecretKeyRef.current = null;
+        setSaveState('saved');
+        scheduleSavedToastReset();
+        return true;
       } catch (error) {
         log.error('Failed to set session secret', error);
+        failedSecretKeyRef.current = key;
+        setSaveState('failed');
+        return false;
       }
-    }, 500);
-  }, []);
+    },
+    [clearSavedToastTimer, scheduleSavedToastReset]
+  );
+
+  const handleSessionSecretChange = useCallback(
+    (key: 'customDomainKey', value: string) => {
+      sessionSecretsRef.current = { ...sessionSecretsRef.current, [key]: value };
+      setSessionSecrets((prev) => ({ ...prev, [key]: value }));
+      pendingSecretValuesRef.current[key] = value;
+      clearSavedToastTimer();
+      setSaveState('pending');
+
+      if (secretSaveTimersRef.current[key]) {
+        clearTimeout(secretSaveTimersRef.current[key]);
+      }
+
+      secretSaveTimersRef.current[key] = setTimeout(() => {
+        delete secretSaveTimersRef.current[key];
+        const promise = persistSessionSecret(key, value);
+        inFlightSecretSaveRef.current = promise;
+        void promise.finally(() => {
+          if (inFlightSecretSaveRef.current === promise) {
+            inFlightSecretSaveRef.current = null;
+          }
+        });
+      }, 500);
+    },
+    [clearSavedToastTimer, persistSessionSecret]
+  );
+
+  /** Flush any pending or in-flight settings and session-secret saves before reload. */
+  const flushPendingSaves = useCallback(async (): Promise<void> => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+      setSaveState('saving');
+      await saveSettings(undefined, false);
+    } else if (inFlightSettingsSaveRef.current) {
+      await inFlightSettingsSaveRef.current;
+    }
+
+    while (
+      pendingSaveRef.current ||
+      pendingFollowUpTimerRef.current ||
+      inFlightSettingsSaveRef.current
+    ) {
+      if (pendingFollowUpTimerRef.current) {
+        clearTimeout(pendingFollowUpTimerRef.current);
+        pendingFollowUpTimerRef.current = null;
+        pendingSaveRef.current = true;
+      }
+      if (inFlightSettingsSaveRef.current) {
+        await inFlightSettingsSaveRef.current;
+      }
+      if (pendingSaveRef.current && !isSavingRef.current) {
+        pendingSaveRef.current = false;
+        await saveSettings(undefined, false);
+      }
+    }
+
+    const pendingSecretKeys = Object.keys(secretSaveTimersRef.current) as Array<'customDomainKey'>;
+    for (const key of pendingSecretKeys) {
+      const timer = secretSaveTimersRef.current[key];
+      if (timer) {
+        clearTimeout(timer);
+        delete secretSaveTimersRef.current[key];
+      }
+      if (key in pendingSecretValuesRef.current) {
+        const pendingValue = pendingSecretValuesRef.current[key] ?? '';
+        const promise = persistSessionSecret(key, pendingValue);
+        inFlightSecretSaveRef.current = promise;
+        try {
+          await promise;
+        } finally {
+          if (inFlightSecretSaveRef.current === promise) {
+            inFlightSecretSaveRef.current = null;
+          }
+        }
+      }
+    }
+
+    if (inFlightSecretSaveRef.current) {
+      await inFlightSecretSaveRef.current;
+    }
+  }, [persistSessionSecret, saveSettings]);
+
+  const retryFailedSave = useCallback((): void => {
+    if (failedSecretKeyRef.current) {
+      const key = failedSecretKeyRef.current;
+      const promise = persistSessionSecret(key, sessionSecretsRef.current[key]);
+      inFlightSecretSaveRef.current = promise;
+      void promise.finally(() => {
+        if (inFlightSecretSaveRef.current === promise) {
+          inFlightSecretSaveRef.current = null;
+        }
+      });
+      return;
+    }
+    void saveSettings(undefined, true);
+  }, [persistSessionSecret, saveSettings]);
 
   const handlePasswordDefaultChange = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (key: keyof UserSettings['passwordDefaults'], value: any) => {
       setSettings((prev) => ({
         ...prev,
@@ -872,6 +1017,7 @@ const OptionsApp: React.FC = () => {
             if (!response?.success) {
               throw new Error(response?.error || 'Failed to clear extension data');
             }
+            setSaveState('idle');
             window.location.reload();
           } catch (error) {
             log.error('Failed to clear extension data', error);
@@ -952,7 +1098,7 @@ const OptionsApp: React.FC = () => {
         );
 
       case 'about':
-        return <AboutTab />;
+        return <AboutTab onFlushSave={flushPendingSaves} />;
 
       default:
         return null;
@@ -967,6 +1113,7 @@ const OptionsApp: React.FC = () => {
     handleSettingsImport,
     handleReset,
     handleClearData,
+    flushPendingSaves,
     fieldHasError,
     getFieldError,
     handleFieldBlur,
@@ -998,7 +1145,7 @@ const OptionsApp: React.FC = () => {
   };
 
   return (
-    <div className="options-app" aria-label={t('ghostfillSettingsAriaLabel')}>
+    <div className="options-app">
       <a className="options-skip-link" href="#main-content">
         {t('skipToSettings')}
       </a>
@@ -1021,7 +1168,7 @@ const OptionsApp: React.FC = () => {
               aria-label={t('searchSettingsSections')}
               title={`${t('searchSettingsSections')} (${MOD_KEY}+K)`}
             >
-              <Search size={15} />
+              <Search size={15} aria-hidden="true" />
               <span>{t('search')}</span>
               <kbd>{MOD_KEY} K</kbd>
             </button>
@@ -1042,7 +1189,11 @@ const OptionsApp: React.FC = () => {
                 resolveTheme(settings.darkMode) === 'dark' ? t('themeLight') : t('themeDark'),
               ])}
             >
-              {resolveTheme(settings.darkMode) === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+              {resolveTheme(settings.darkMode) === 'dark' ? (
+                <Sun size={17} aria-hidden="true" />
+              ) : (
+                <Moon size={17} aria-hidden="true" />
+              )}
               <span className="theme-toggle-label">
                 {resolveTheme(settings.darkMode) === 'dark' ? t('themeLight') : t('themeDark')}
               </span>
@@ -1113,7 +1264,7 @@ const OptionsApp: React.FC = () => {
       {/* ── Save state, including the saved confirmation ── */}
       <SaveStatusIndicator
         state={saveState}
-        onRetry={() => void saveSettings(undefined, true)}
+        onRetry={retryFailedSave}
         onReview={reviewInvalidSettings}
       />
 
@@ -1191,7 +1342,10 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   const q = query.trim().toLowerCase();
   const filtered = TAB_ORDER.filter(
     (tab) =>
-      !q || t(tab.labelKey).toLowerCase().includes(q) || t(tab.hintKey).toLowerCase().includes(q)
+      !q ||
+      t(tab.labelKey).toLowerCase().includes(q) ||
+      t(tab.hintKey).toLowerCase().includes(q) ||
+      tab.keywords.includes(q)
   );
 
   useEffect(() => {
@@ -1205,7 +1359,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (isOpen) {
       paletteRef.current
         ?.querySelector('.command-palette-item-active')
-        ?.scrollIntoView({ block: 'nearest' });
+        ?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [isOpen, highlightIdx, query]);
 
@@ -1214,9 +1368,9 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   }
 
   return (
-    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions */
+    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
     <div ref={overlayRef} className="command-palette-overlay" onClick={onClose}>
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <div
         ref={paletteRef}
         className="command-palette liquid-glass"
@@ -1258,7 +1412,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
             role="combobox"
             aria-autocomplete="list"
             aria-controls="command-palette-list"
-            aria-expanded="true"
+            aria-expanded={filtered.length > 0}
             aria-activedescendant={
               filtered[highlightIdx] ? `command-option-${filtered[highlightIdx].id}` : undefined
             }
@@ -1272,15 +1426,23 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <ul id="command-palette-list" className="command-palette-list" role="listbox">
-          {filtered.length === 0 ? (
-            <li className="command-palette-empty">{t('noMatches')}</li>
-          ) : (
-            filtered.map((tab, idx) => (
+        {filtered.length === 0 ? (
+          <div className="command-palette-empty" role="status">
+            {t('noMatches')}
+          </div>
+        ) : (
+          <ul
+            id="command-palette-list"
+            className="command-palette-list"
+            role="listbox"
+            aria-label={t('searchSettingsSections')}
+          >
+            {filtered.map((tab, idx) => (
               <li
                 key={tab.id}
                 id={`command-option-${tab.id}`}
                 role="option"
+                tabIndex={-1}
                 aria-selected={idx === highlightIdx}
                 className={
                   idx === highlightIdx
@@ -1306,9 +1468,9 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
                   <span className="command-palette-item-badge">{t('currentBadge')}</span>
                 )}
               </li>
-            ))
-          )}
-        </ul>
+            ))}
+          </ul>
+        )}
         <div className="command-palette-footer">
           <kbd>↑</kbd>
           <kbd>↓</kbd>
@@ -1323,4 +1485,12 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   );
 };
 
-export default OptionsApp;
+const OptionsAppWithMotion: React.FC = () => (
+  <LazyMotion features={domAnimation}>
+    <MotionConfig reducedMotion="user">
+      <OptionsApp />
+    </MotionConfig>
+  </LazyMotion>
+);
+
+export default OptionsAppWithMotion;

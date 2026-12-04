@@ -36,6 +36,7 @@ import {
 } from '../../../utils/settingsImport';
 import { t } from '../../i18n';
 import { GmailLogo } from '../../popup/components/ProviderLogos';
+import { GhostLogo } from '../../popup/components/SharedComponents';
 import { Button } from '../../ui';
 
 import { CustomSelect, SettingsSection, ToggleSwitch } from './OptionsUI';
@@ -410,7 +411,7 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onSettingChang
             <label>{t('applicationTutorial')}</label>
             <p>{t('applicationTutorialDescription')}</p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="tutorial-replay-row">
             <Button size="sm" type="button" onClick={() => void replayOnboarding()}>
               {t('replayOnboarding')}
             </Button>
@@ -756,18 +757,21 @@ export const EmailTab: React.FC<EmailTabProps> = ({
                 </span>
               )}
               <p className="setting-description">{t('customEndpointAllowHint')}</p>
-              <Button
-                variant="ghost"
-                disabled={!settings.customDomainUrl?.trim()}
-                onClick={() => void allowEndpointAccess()}
-              >
-                {t('allowEndpointAccess')}
-              </Button>
-              <span role="status" aria-live="polite">
-                {endpointAccess && endpointAccess.endpoint === settings.customDomainUrl?.trim()
-                  ? endpointAccess.message
-                  : ''}
-              </span>
+              <div className="endpoint-access-row">
+                <Button
+                  size="sm"
+                  type="button"
+                  disabled={!settings.customDomainUrl?.trim()}
+                  onClick={() => void allowEndpointAccess()}
+                >
+                  {t('allowEndpointAccess')}
+                </Button>
+                <span className="endpoint-access-status" role="status" aria-live="polite">
+                  {endpointAccess && endpointAccess.endpoint === settings.customDomainUrl?.trim()
+                    ? endpointAccess.message
+                    : ''}
+                </span>
+              </div>
             </div>
 
             <div className="setting-item vertical-group">
@@ -1016,15 +1020,28 @@ export const AutomationTab: React.FC<AutomationTabProps> = ({ settings, onSettin
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="auto-confirm-links-label">{t('autoOpenVerificationLinks')}</label>
-            <p>{t('autoOpenVerificationLinksDescription')}</p>
+            <label id="auto-confirm-links-label" htmlFor="auto-confirm-links">
+              {t('autoOpenVerificationLinks')}
+            </label>
+            <p id="auto-confirm-links-description">{t('autoOpenVerificationLinksDescription')}</p>
+            <span id="auto-confirm-links-risk-note" className="security-note">
+              Security note: Automatically opens detected email links in a background tab without an
+              extra click. Turn off to review link destinations first.
+            </span>
           </div>
-          <ToggleSwitch
-            checked={settings.autoConfirmLinks}
-            onChange={(checked) => onSettingChange('autoConfirmLinks', checked)}
-            ariaLabel={t('autoOpenVerificationLinksAriaLabel')}
-            ariaLabelledBy="auto-confirm-links-label"
-          />
+          <button
+            id="auto-confirm-links"
+            className={`toggle ${settings.autoConfirmLinks ? 'toggle--active' : ''}`}
+            onClick={() => onSettingChange('autoConfirmLinks', !settings.autoConfirmLinks)}
+            role="switch"
+            aria-checked={settings.autoConfirmLinks}
+            aria-label={t('autoOpenVerificationLinksAriaLabel')}
+            aria-labelledby="auto-confirm-links-label"
+            aria-describedby="auto-confirm-links-description auto-confirm-links-risk-note"
+            type="button"
+          >
+            <span className="toggle-slider" aria-hidden="true" />
+          </button>
         </div>
       </SettingsSection>
 
@@ -1047,17 +1064,8 @@ export const AutomationTab: React.FC<AutomationTabProps> = ({ settings, onSettin
           role="group"
           aria-label={t('shortcutReferenceAriaLabel')}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '12px',
-            }}
-          >
-            <h3 className="shortcut-reference-title" style={{ margin: 0 }}>
-              {t('quickReference')}
-            </h3>
+          <div className="shortcut-reference-header">
+            <h3 className="shortcut-reference-title">{t('quickReference')}</h3>
             <Button
               size="sm"
               type="button"
@@ -1071,14 +1079,37 @@ export const AutomationTab: React.FC<AutomationTabProps> = ({ settings, onSettin
             </Button>
           </div>
           <div className="shortcut-list">
-            {commands.map((cmd) => (
-              <div className="shortcut-row" key={cmd.name}>
-                <span className="shortcut-action">
-                  {cmd.description || t(COMMAND_LABEL_KEYS[cmd.name] ?? '') || cmd.name}
-                </span>
-                <kbd className="shortcut-keys">{cmd.shortcut}</kbd>
-              </div>
-            ))}
+            {commands.map((cmd) => {
+              const chordParts = cmd.shortcut.includes('+')
+                ? cmd.shortcut
+                    .split('+')
+                    .map((part) => part.trim())
+                    .filter(Boolean)
+                : null;
+              return (
+                <div className="shortcut-row" key={cmd.name}>
+                  <span className="shortcut-action">
+                    {cmd.description || t(COMMAND_LABEL_KEYS[cmd.name] ?? '') || cmd.name}
+                  </span>
+                  {chordParts ? (
+                    <span className="shortcut-keys shortcut-keys-group">
+                      {chordParts.map((part, partIdx) => (
+                        <React.Fragment key={`${cmd.name}-${part}-${partIdx}`}>
+                          {partIdx > 0 && (
+                            <span className="shortcut-plus" aria-hidden="true">
+                              +
+                            </span>
+                          )}
+                          <kbd>{part}</kbd>
+                        </React.Fragment>
+                      ))}
+                    </span>
+                  ) : (
+                    <kbd className="shortcut-keys">{cmd.shortcut}</kbd>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <p className="shortcut-note">{t('customizeShortcutsNote')}</p>
         </div>
@@ -1375,15 +1406,40 @@ export const AdvancedTab: React.FC<AdvancedTabProps> = ({
 };
 
 // ─── About Tab Component ─────────────────────────────────────────────────────
-export const AboutTab: React.FC = () => {
+interface AboutTabProps {
+  onFlushSave?: () => Promise<void> | void;
+}
+
+export const AboutTab: React.FC<AboutTabProps> = ({ onFlushSave }) => {
   const version = APP_VERSION;
   const [storageUsage, setStorageUsage] = useState<{ used: number; quota: number } | null>(null);
   const [update, setUpdate] = useState<ExtensionUpdate | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [updateError, setUpdateError] = useState('');
   const updateRequest = useRef<AbortController | null>(null);
 
   useEffect(() => () => updateRequest.current?.abort(), []);
+
+  /** Flush pending option saves before triggering an extension reload. */
+  const handleReloadExtension = (): void => {
+    if (reloading) {
+      return;
+    }
+    if (!onFlushSave) {
+      chrome.runtime?.reload?.();
+      return;
+    }
+    setReloading(true);
+    void Promise.resolve(onFlushSave())
+      .catch((error) => {
+        log.error('Failed to flush pending settings before reload', error);
+      })
+      .finally(() => {
+        setReloading(false);
+        chrome.runtime?.reload?.();
+      });
+  };
 
   const handleCheckUpdate = async () => {
     updateRequest.current?.abort();
@@ -1453,8 +1509,13 @@ export const AboutTab: React.FC = () => {
     <div>
       <SettingsSection id="extension-info" title="GhostFill" icon={<Info size={18} />}>
         <div className="about-hero">
-          <div className="about-version">
-            <span className="version-badge">{t('versionBadge', [version])}</span>
+          <div className="about-hero-brand">
+            <div className="about-logo-badge" aria-hidden="true">
+              <GhostLogo size={36} />
+            </div>
+            <div className="about-version">
+              <span className="version-badge">{t('versionBadge', [version])}</span>
+            </div>
           </div>
           <p className="about-tagline">
             {t('aboutTagline')}
@@ -1557,7 +1618,13 @@ export const AboutTab: React.FC = () => {
             {!IS_GMAIL_ENABLED && <p>{t('tempEmailOnlyBuildNote')}</p>}
             <p>{t('reloadAfterSignupNote')}</p>
           </div>
-          <Button type="button" size="sm" onClick={() => chrome.runtime.reload()}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={reloading}
+            aria-busy={reloading}
+            onClick={handleReloadExtension}
+          >
             {t('reloadAfterUpdating')}
           </Button>
         </div>
@@ -1572,7 +1639,13 @@ export const AboutTab: React.FC = () => {
           <div className="storage-monitor">
             <div className="storage-bar-wrapper">
               <div
-                className="storage-bar-fill"
+                className={`storage-bar-fill${
+                  usagePercent >= 90
+                    ? ' storage-bar-fill--danger'
+                    : usagePercent >= 75
+                      ? ' storage-bar-fill--warn'
+                      : ''
+                }`}
                 style={{ '--storage-progress-scale': usagePercent / 100 }}
                 role="progressbar"
                 aria-valuenow={Math.round(usagePercent)}
@@ -1587,6 +1660,11 @@ export const AboutTab: React.FC = () => {
             </div>
             <div className="storage-stats">
               <span>{t('storageUsedLabel', [formatBytes(storageUsage.used)])}</span>
+              <span className="storage-percent-pill" aria-hidden="true">
+                {usagePercent > 0 && usagePercent < 1
+                  ? `${usagePercent.toFixed(2)}%`
+                  : `${Math.round(usagePercent)}%`}
+              </span>
               <span>{t('storageTotalLabel', [formatBytes(storageUsage.quota)])}</span>
             </div>
           </div>

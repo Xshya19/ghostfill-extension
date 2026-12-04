@@ -11,8 +11,9 @@ pub struct FieldClassificationResult {
 }
 
 #[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
 pub fn classify_field_features_fast(
-    tag: &str,
+    _tag: &str,
     input_type: &str,
     name: &str,
     id: &str,
@@ -29,7 +30,10 @@ pub fn classify_field_features_fast(
     let t = input_type.to_lowercase();
 
     // Combined context
-    let ctx = format!("{} {} {} {} {}", lower_name, lower_id, lower_ph, lower_aria, lower_lbl);
+    let ctx = format!(
+        "{} {} {} {} {}",
+        lower_name, lower_id, lower_ph, lower_aria, lower_lbl
+    );
 
     // 1. Hard Negative Check (CVV, Card, ZIP, Search, Captcha)
     let is_hard_negative = ctx.contains("cvv")
@@ -62,17 +66,20 @@ pub fn classify_field_features_fast(
         || ctx.contains("mfa")
         || ctx.contains("authcode");
 
-    let is_otp_length = max_length >= 4 && max_length <= 8;
+    let is_otp_length = (4..=8).contains(&max_length);
     let is_otp = is_otp_keyword || (is_otp_length && (ctx.contains("code") || ctx.contains("pin")));
 
     // 3. Password Field Check
     let is_password = t == "password" || ctx.contains("password") || ctx.contains("passwd");
 
     // 4. Email Field Check
-    let is_email = t == "email" || ctx.contains("email") || ctx.contains("e-mail") || ctx.contains("correo");
+    let is_email =
+        t == "email" || ctx.contains("email") || ctx.contains("e-mail") || ctx.contains("correo");
 
     // 5. Username Field Check
-    let is_username = !is_email && !is_password && (ctx.contains("username") || ctx.contains("user_name") || ctx.contains("login_id"));
+    let is_username = !is_email
+        && !is_password
+        && (ctx.contains("username") || ctx.contains("user_name") || ctx.contains("login_id"));
 
     FieldClassificationResult {
         is_email,

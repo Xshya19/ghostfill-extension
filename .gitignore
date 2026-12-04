@@ -243,3 +243,10 @@ vitest-out.txt
 !.agents/**
 .agents/**/__pycache__/
 .agents/**/*.pyc
+
+# ───────────────────────────────────────────────────────────────────
+# Rust / Wasm Build Artifacts (runtime Wasm is synced into src/)
+# ───────────────────────────────────────────────────────────────────
+crates/**/target/
+crates/**/pkg/
+**/*.rs.bk

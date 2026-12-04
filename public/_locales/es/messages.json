@@ -172,7 +172,9 @@
   "passwordCharacterTypeRequired": {
     "message": "Elige al menos un tipo de carácter para generar una contraseña."
   },
-  "checkIntervalRange": { "message": "El intervalo de revisión de la bandeja debe ser de 3–60 segundos" },
+  "checkIntervalRange": {
+    "message": "El intervalo de revisión de la bandeja debe ser de 3–60 segundos"
+  },
   "historyRetentionRange": { "message": "La retención del historial debe ser de 1–365 días" },
   "customDomainInvalid": { "message": "La URL del dominio personalizado no es válida" },
   "customDomainRequired": { "message": "Introduce tu dominio de correo personalizado." },
@@ -195,7 +197,9 @@
     "message": "Se eliminarán todos los alias guardados en este dispositivo. No se puede deshacer."
   },
   "clearAliasHistoryAction": { "message": "Borrar historial" },
-  "tutorialReplayComplete": { "message": "El tutorial se repetirá la próxima vez que abras la ventana emergente." },
+  "tutorialReplayComplete": {
+    "message": "El tutorial se repetirá la próxima vez que abras la ventana emergente."
+  },
   "tutorialReplayFailed": {
     "message": "No se pudo guardar el cambio. Comprueba la extensión e inténtalo de nuevo."
   },
@@ -216,7 +220,9 @@
   "left": { "message": "Izquierda" },
   "notificationsSection": { "message": "Notificaciones" },
   "desktopNotifications": { "message": "Notificaciones de escritorio" },
-  "desktopNotificationsDescription": { "message": "Recibe un aviso cuando llegue un código de verificación" },
+  "desktopNotificationsDescription": {
+    "message": "Recibe un aviso cuando llegue un código de verificación"
+  },
   "desktopNotificationsAriaLabel": { "message": "Activar las notificaciones de escritorio" },
   "soundEffects": { "message": "Efectos de sonido" },
   "soundEffectsDescription": { "message": "Reproduce un tono sutil cuando se detecta un código" },
@@ -237,7 +243,9 @@
 
   "passwordDefaultsSection": { "message": "Contraseñas por defecto" },
   "defaultLength": { "message": "Longitud por defecto" },
-  "defaultLengthDescription": { "message": "Número de caracteres predeterminado para las contraseñas generadas" },
+  "defaultLengthDescription": {
+    "message": "Número de caracteres predeterminado para las contraseñas generadas"
+  },
   "defaultLengthAriaDescription": { "message": "Longitud predeterminada de la contraseña" },
   "uppercaseLetters": { "message": "Letras mayúsculas" },
   "uppercaseLettersDescription": { "message": "Incluye A–Z" },
@@ -252,12 +260,16 @@
   "symbolsDescription": { "message": "Incluye caracteres especiales" },
   "symbolsAriaLabel": { "message": "Activar los símbolos" },
   "excludeAmbiguous": { "message": "Excluir caracteres ambiguos" },
-  "excludeAmbiguousDescription": { "message": "Evita caracteres fáciles de confundir como l, 1, O, 0" },
+  "excludeAmbiguousDescription": {
+    "message": "Evita caracteres fáciles de confundir como l, 1, O, 0"
+  },
   "excludeAmbiguousAriaLabel": { "message": "Activar la exclusión de caracteres ambiguos" },
 
   "autofillSection": { "message": "Autocompletado" },
   "autofillOTP": { "message": "Autocompletar códigos OTP" },
-  "autofillOTPDescription": { "message": "Rellena automáticamente los códigos de verificación detectados" },
+  "autofillOTPDescription": {
+    "message": "Rellena automáticamente los códigos de verificación detectados"
+  },
   "autofillOTPAriaLabel": { "message": "Activar el autocompletado de OTP" },
   "autoOpenVerificationLinks": {
     "message": "Abrir automáticamente enlaces de verificación"
@@ -284,17 +296,23 @@
 
   "historyDataSection": { "message": "Historial y datos" },
   "saveHistory": { "message": "Guardar historial" },
-  "saveHistoryDescription": { "message": "Conserva un registro local de los correos y contraseñas generados" },
+  "saveHistoryDescription": {
+    "message": "Conserva un registro local de los correos y contraseñas generados"
+  },
   "saveHistoryAriaLabel": { "message": "Activar el guardado del historial" },
   "historyRetention": { "message": "Retención del historial" },
-  "historyRetentionDescription": { "message": "Cuánto tiempo se conserva el historial antes de eliminarlo" },
+  "historyRetentionDescription": {
+    "message": "Cuánto tiempo se conserva el historial antes de eliminarlo"
+  },
   "historyRetentionAriaDescription": { "message": "Número de días que se conserva el historial" },
   "clearOnClose": { "message": "Borrar al cerrar" },
   "clearOnCloseDescription": { "message": "Borra la sesión actual al cerrar el navegador" },
   "clearOnCloseAriaLabel": { "message": "Activar el borrado de datos al cerrar" },
   "gmailPrivacySection": { "message": "Privacidad de Gmail" },
   "gmailSessionDetection": { "message": "Detección de sesión de Gmail" },
-  "gmailSessionDetectionDescription": { "message": "Detecta tu sesión de Gmail para activar los alias" },
+  "gmailSessionDetectionDescription": {
+    "message": "Detecta tu sesión de Gmail para activar los alias"
+  },
   "gmailSessionDetectionAriaLabel": { "message": "Activar la detección de sesión de Gmail" },
   "telemetrySection": { "message": "Telemetría" },
   "anonymousAnalytics": { "message": "Estadísticas anónimas" },
@@ -316,18 +334,28 @@
   "inboxWaitingDescription": {
     "message": "Usa tu dirección de arriba. Los mensajes y códigos aparecerán aquí."
   },
-  "offlineBannerText": { "message": "Sin conexión a internet — los correos nuevos se pausan hasta que vuelvas a estar en línea." },
-  "offlineGenerateIdentity": { "message": "Estás sin conexión. Conéctate a internet para generar una identidad." },
+  "offlineBannerText": {
+    "message": "Sin conexión a internet — los correos nuevos se pausan hasta que vuelvas a estar en línea."
+  },
+  "offlineGenerateIdentity": {
+    "message": "Estás sin conexión. Conéctate a internet para generar una identidad."
+  },
   "serverTimeout": { "message": "El servidor tardó demasiado. Inténtalo de nuevo." },
-  "offlineReconnect": { "message": "Estás sin conexión — reconéctate para generar una dirección nueva." },
+  "offlineReconnect": {
+    "message": "Estás sin conexión — reconéctate para generar una dirección nueva."
+  },
   "skipToMainContent": { "message": "Saltar al contenido principal" },
   "goBackToHub": { "message": "Volver al panel" },
   "connectGmail": { "message": "Conectar Gmail" },
-  "connectGmailDescription": { "message": "Crea alias específicos para cada sitio y sincroniza los correos con código OTP de tu cuenta de Gmail." },
+  "connectGmailDescription": {
+    "message": "Crea alias específicos para cada sitio y sincroniza los correos con código OTP de tu cuenta de Gmail."
+  },
   "connecting": { "message": "Conectando…" },
   "gmailAliasLabel": { "message": "Alias de Gmail" },
   "connectedBadge": { "message": "Conectado" },
-  "gmailConnectedNoAddress": { "message": "Gmail conectado; no hay una dirección activa disponible." },
+  "gmailConnectedNoAddress": {
+    "message": "Gmail conectado; no hay una dirección activa disponible."
+  },
   "clickToCopy": { "message": "Clic para copiar: $1" },
   "copyEmailAddressInterpolated": { "message": "Copiar dirección de correo $1" },
   "generatingNewIdentity": { "message": "Generando nueva identidad…" },
@@ -354,8 +382,12 @@
   "allCaughtUpNoRecentEmails": { "message": "Todo al día. No hay correos recientes." },
   "allCaughtUp": { "message": "Todo al día" },
   "noRecentEmailsThreeDays": { "message": "Sin correos recientes en los últimos 3 días" },
-  "useGoogleSignInSync": { "message": "Usa el inicio de sesión de Google para sincronizar los mensajes automáticamente." },
-  "connectGmailSyncOtp": { "message": "Conecta Gmail arriba para sincronizar los correos con código OTP." },
+  "useGoogleSignInSync": {
+    "message": "Usa el inicio de sesión de Google para sincronizar los mensajes automáticamente."
+  },
+  "connectGmailSyncOtp": {
+    "message": "Conecta Gmail arriba para sincronizar los correos con código OTP."
+  },
   "noSubject": { "message": "(Sin asunto)" },
   "openUnreadEmail": { "message": "Abrir correo no leído" },
   "openEmail": { "message": "Abrir correo" },
@@ -380,7 +412,9 @@
   "copyEmailAddressToClipboard": { "message": "Copiar dirección de correo al portapapeles" },
   "copyEmailToClipboard": { "message": "Copiar correo al portapapeles" },
   "systemError": { "message": "Error del sistema" },
-  "popupRenderFailed": { "message": "La interfaz emergente no se pudo renderizar. Restablece la interfaz para recargar GhostFill." },
+  "popupRenderFailed": {
+    "message": "La interfaz emergente no se pudo renderizar. Restablece la interfaz para recargar GhostFill."
+  },
   "resetInterface": { "message": "Restablecer la interfaz" },
   "openSettings": { "message": "Abrir ajustes" },
   "openHelpCenter": { "message": "Abrir el centro de ayuda" },
@@ -393,21 +427,33 @@
   "realTimeSync": { "message": "Sincronización en tiempo real" },
   "directSource": { "message": "Directo" },
   "verificationCodeCopied": { "message": "Código de verificación copiado" },
-  "otpActivePageUnavailable": { "message": "No se pudo acceder a la página activa. Copia el código en su lugar." },
-  "otpFormPageRequired": { "message": "Abre una página con un formulario de verificación e inténtalo de nuevo." },
+  "otpActivePageUnavailable": {
+    "message": "No se pudo acceder a la página activa. Copia el código en su lugar."
+  },
+  "otpFormPageRequired": {
+    "message": "Abre una página con un formulario de verificación e inténtalo de nuevo."
+  },
   "otpFilled": { "message": "Código de verificación rellenado" },
-  "otpFillFailed": { "message": "No se pudo rellenar un código en esta página. Cópialo en su lugar." },
+  "otpFillFailed": {
+    "message": "No se pudo rellenar un código en esta página. Cópialo en su lugar."
+  },
   "confidenceLabel": { "message": "Confianza" },
   "fillingEllipsis": { "message": "Rellenando…" },
   "fillCode": { "message": "Rellenar código" },
   "codeExpired": { "message": "Código caducado" },
   "listeningForCodes": { "message": "Escuchando códigos" },
-  "checkInboxFreshCode": { "message": "Revisa tu bandeja por si hay un código de verificación nuevo." },
-  "codesAppearHere": { "message": "Los códigos de verificación de tu bandeja fantasma aparecerán aquí al instante." },
+  "checkInboxFreshCode": {
+    "message": "Revisa tu bandeja por si hay un código de verificación nuevo."
+  },
+  "codesAppearHere": {
+    "message": "Los códigos de verificación de tu bandeja fantasma aparecerán aquí al instante."
+  },
   "shortcutLabel": { "message": "Atajo" },
   "pressShortcutBefore": { "message": "Pulsa " },
   "pressShortcutAfter": { "message": " en una página para rellenar el formulario actual." },
-  "assignAutoFillShortcut": { "message": "Asigna un atajo de autorrelleno en Chrome, o usa Copiar arriba." },
+  "assignAutoFillShortcut": {
+    "message": "Asigna un atajo de autorrelleno en Chrome, o usa Copiar arriba."
+  },
   "copyOtpCode": { "message": "Copiar código OTP $1" },
   "verificationCodeExpiry": { "message": "Caducidad del código de verificación $1" },
   "strengthWeak": { "message": "Débil" },
@@ -439,7 +485,9 @@
   "tryAgain": { "message": "Intentar de nuevo" },
   "gmailSettingsLabel": { "message": "Ajustes de Gmail" },
   "createGmailAliases": { "message": "Crear alias de Gmail" },
-  "signInGenerateTrackAliases": { "message": "Inicia sesión para generar y rastrear alias de Gmail ilimitados." },
+  "signInGenerateTrackAliases": {
+    "message": "Inicia sesión para generar y rastrear alias de Gmail ilimitados."
+  },
   "connectWithGoogle": { "message": "Conectar con Google" },
   "loadingEllipsis": { "message": "Cargando…" },
   "disconnect": { "message": "Desconectar" },
@@ -451,14 +499,18 @@
   "couldNotLoadMessage": { "message": "No se pudo cargar el mensaje" },
   "noActiveEmailAccount": { "message": "No hay una cuenta de correo activa" },
   "tempMailActive": { "message": "Temp Mail activo: $1" },
-  "tempMailTabActive": { "message": "Pestaña Temp Mail activa — genera una dirección temporal para rellenar" },
+  "tempMailTabActive": {
+    "message": "Pestaña Temp Mail activa — genera una dirección temporal para rellenar"
+  },
   "gmailActive": { "message": "Gmail activo: $1" },
   "gmailActiveConnect": { "message": "Gmail activo — conecta tu cuenta" },
   "gmailDisconnected": { "message": "Gmail desconectado" },
   "failedDisconnectGmail": { "message": "No se pudo desconectar Gmail" },
   "connectedWithEmail": { "message": "Conectado: $1" },
   "confirmGenerateEmailTitle": { "message": "¿Generar un correo nuevo?" },
-  "confirmGenerateEmailMessage": { "message": "Tu correo temporal actual y su bandeja se perderán definitivamente. Esta acción no se puede deshacer." },
+  "confirmGenerateEmailMessage": {
+    "message": "Tu correo temporal actual y su bandeja se perderán definitivamente. Esta acción no se puede deshacer."
+  },
   "generateEmailConfirm": { "message": "Generar correo" },
   "generateConfirm": { "message": "Generar" },
   "openingActivationLinkEllipsis": { "message": "Abriendo enlace de activación…" },
@@ -501,7 +553,9 @@
   "tabPasswordHint": { "message": "Valores predeterminados de contraseñas seguras" },
   "tabAutomationHint": { "message": "Códigos de verificación, enlaces y atajos" },
   "tabPrivacyHint": { "message": "Historial y retención de datos" },
-  "tabAdvancedHint": { "message": "Registro de depuración, ayuda de la consola, importación y restablecimiento" },
+  "tabAdvancedHint": {
+    "message": "Registro de depuración, ayuda de la consola, importación y restablecimiento"
+  },
   "tabAboutHint": { "message": "Actualizaciones, versión, almacenamiento y soporte" },
   "selectFallback": { "message": "Seleccionar…" },
   "saveStatePending": { "message": "Cambios pendientes…" },
@@ -525,9 +579,13 @@
   "checkForUpdates": { "message": "Buscar actualizaciones" },
   "checkingUpdateMessage": { "message": "Comprobando la última versión publicada…" },
   "updateCheckPrompt": { "message": "Busca una versión publicada más reciente de GhostFill." },
-  "updateCheckFailed": { "message": "No se pudo comprobar si hay actualizaciones. Revisa tu conexión e inténtalo de nuevo." },
+  "updateCheckFailed": {
+    "message": "No se pudo comprobar si hay actualizaciones. Revisa tu conexión e inténtalo de nuevo."
+  },
   "updateAvailable": { "message": "La versión $1 está disponible. Tienes la $2." },
-  "updateAhead": { "message": "Tu versión instalada $1 es más reciente que la versión publicada $2." },
+  "updateAhead": {
+    "message": "Tu versión instalada $1 es más reciente que la versión publicada $2."
+  },
   "updateCurrent": { "message": "La versión $1 coincide con la última versión publicada." },
   "installedVersion": { "message": "Versión instalada $1" },
   "versionBadge": { "message": "Versión $1" },
@@ -535,11 +593,19 @@
   "downloadMatchingChecksum": { "message": "Descargar la suma de verificación correspondiente" },
   "viewPublishedReleases": { "message": "Ver las versiones publicadas" },
   "applyUpdateThenReload": { "message": "Aplica la actualización y recarga" },
-  "applyUpdateInstructions": { "message": "En Windows, abre la carpeta instalada de GhostFill y ejecuta Update GhostFill.cmd. Para usar un paquete descargado, guarda el ZIP y la suma de verificación juntos y arrastra el ZIP sobre ese acceso directo. En macOS o Linux, reemplaza los archivos de la carpeta instalada por el paquete compilado correspondiente." },
-  "tempEmailOnlyBuildNote": { "message": "Esta es la compilación solo para correo temporal. Pide a tu mantenedor el mismo perfil de compilación; los ZIP publicados incluyen Gmail." },
-  "reloadAfterSignupNote": { "message": "Termina el registro actual antes de recargar. Al recargar se cargan los archivos que ya están en tu equipo; después, actualiza las pestañas de registro." },
+  "applyUpdateInstructions": {
+    "message": "En Windows, abre la carpeta instalada de GhostFill y ejecuta Update GhostFill.cmd. Para usar un paquete descargado, guarda el ZIP y la suma de verificación juntos y arrastra el ZIP sobre ese acceso directo. En macOS o Linux, reemplaza los archivos de la carpeta instalada por el paquete compilado correspondiente."
+  },
+  "tempEmailOnlyBuildNote": {
+    "message": "Esta es la compilación solo para correo temporal. Pide a tu mantenedor el mismo perfil de compilación; los ZIP publicados incluyen Gmail."
+  },
+  "reloadAfterSignupNote": {
+    "message": "Termina el registro actual antes de recargar. Al recargar se cargan los archivos que ya están en tu equipo; después, actualiza las pestañas de registro."
+  },
   "reloadAfterUpdating": { "message": "Recargar después de actualizar" },
-  "aboutTagline": { "message": "Correos desechables, contraseñas seguras y detección y relleno automáticos de OTP." },
+  "aboutTagline": {
+    "message": "Correos desechables, contraseñas seguras y detección y relleno automáticos de OTP."
+  },
   "aboutTaglineSub": { "message": "Gratis y de código abierto." },
   "sourceOnGithub": { "message": "Código en GitHub" },
   "reportAnIssue": { "message": "Informar de un problema" },
@@ -549,44 +615,68 @@
   "storageUsedOfQuota": { "message": "$1 de $2 utilizados" },
   "storageUsedLabel": { "message": "$1 utilizados" },
   "storageTotalLabel": { "message": "$1 en total" },
-  "resetSettingsDescription": { "message": "Restaura todos los ajustes a sus valores predeterminados" },
-  "resetAllSettingsAriaLabel": { "message": "Restablecer todos los ajustes a los valores predeterminados" },
+  "resetSettingsDescription": {
+    "message": "Restaura todos los ajustes a sus valores predeterminados"
+  },
+  "resetAllSettingsAriaLabel": {
+    "message": "Restablecer todos los ajustes a los valores predeterminados"
+  },
   "clearAllStoredDataAriaLabel": { "message": "Borrar todos los datos guardados" },
   "clearData": { "message": "Borrar datos" },
   "resetLabel": { "message": "Restablecer" },
-  "deleteAllDataDescription": { "message": "Borra todos los correos, las contraseñas y el historial" },
+  "deleteAllDataDescription": {
+    "message": "Borra todos los correos, las contraseñas y el historial"
+  },
   "dangerZone": { "message": "Zona de peligro" },
   "exportSettings": { "message": "Exportar ajustes" },
   "exportSettingsDescription": { "message": "Descarga tus ajustes actuales como un archivo JSON" },
   "exportAction": { "message": "Exportar" },
   "importSettings": { "message": "Importar ajustes" },
-  "importSettingsDescription": { "message": "Carga los ajustes desde un archivo JSON exportado anteriormente" },
+  "importSettingsDescription": {
+    "message": "Carga los ajustes desde un archivo JSON exportado anteriormente"
+  },
   "importAction": { "message": "Importar" },
   "debuggingSection": { "message": "Depuración" },
   "debugLogging": { "message": "Registro de depuración" },
-  "debugLoggingDescription": { "message": "Muestra la actividad detallada de GhostFill en la consola del navegador. Los cambios se guardan automáticamente." },
-  "debugLoggingMaskedNote": { "message": "Los registros se quedan en tu navegador. Los valores sensibles están enmascarados." },
+  "debugLoggingDescription": {
+    "message": "Muestra la actividad detallada de GhostFill en la consola del navegador. Los cambios se guardan automáticamente."
+  },
+  "debugLoggingMaskedNote": {
+    "message": "Los registros se quedan en tu navegador. Los valores sensibles están enmascarados."
+  },
   "viewTheLogs": { "message": "Ver los registros" },
   "debugLogsInboxPart1": { "message": "Para la actividad de bandeja y verificación, abre " },
   "debugLogsInboxPart2": { "message": ", busca GhostFill y haz clic en " },
   "debugLogsInboxPart3": { "message": ". Selecciona " },
-  "debugLogsFieldPart1": { "message": "Para la detección y el relleno de campos, abre las Herramientas para desarrolladores en la página de registro (F12 en Windows/Linux, Option + Command + I en macOS) y selecciona " },
+  "debugLogsFieldPart1": {
+    "message": "Para la detección y el relleno de campos, abre las Herramientas para desarrolladores en la página de registro (F12 en Windows/Linux, Option + Command + I en macOS) y selecciona "
+  },
   "debugLogsFilterPart1": { "message": "Filtra por " },
   "debugLogsFilterPart2": { "message": ", activa " },
-  "debugLogsFilterPart3": { "message": ", repite la acción que falló. Desactiva el registro de depuración cuando termines." },
+  "debugLogsFilterPart3": {
+    "message": ", repite la acción que falló. Desactiva el registro de depuración cuando termines."
+  },
   "settingsFileTooLarge": { "message": "Los archivos de ajustes deben ser de menos de 256 KB." },
-  "invalidSettingsFile": { "message": "Archivo de ajustes no válido. Selecciona un JSON de ajustes de GhostFill válido." },
+  "invalidSettingsFile": {
+    "message": "Archivo de ajustes no válido. Selecciona un JSON de ajustes de GhostFill válido."
+  },
   "settingsFileUnreadable": { "message": "GhostFill no pudo leer ese archivo de ajustes." },
   "preferredEmailService": { "message": "Servicio de correo preferido" },
-  "preferredEmailServiceDescription": { "message": "Elige el servicio predeterminado para generar correos temporales" },
+  "preferredEmailServiceDescription": {
+    "message": "Elige el servicio predeterminado para generar correos temporales"
+  },
   "customDomainSettingsAriaLabel": { "message": "Ajustes de dominio personalizado" },
   "customEmailDomain": { "message": "Dominio de correo personalizado" },
   "customEmailDomainPlaceholder": { "message": "p. ej. mail.private.com" },
   "apiEndpointLabel": { "message": "Endpoint de la API (Cloudflare Worker)" },
-  "customEndpointAllowHint": { "message": "Permite que GhostFill se conecte a este endpoint antes de usar tu servicio personalizado." },
+  "customEndpointAllowHint": {
+    "message": "Permite que GhostFill se conecte a este endpoint antes de usar tu servicio personalizado."
+  },
   "allowEndpointAccess": { "message": "Permitir acceso al endpoint" },
   "apiKeyLabel": { "message": "Clave de API" },
-  "apiKeySecurityNote": { "message": "Se guarda solo en memoria (se borra al recargar la extensión)" },
+  "apiKeySecurityNote": {
+    "message": "Se guarda solo en memoria (se borra al recargar la extensión)"
+  },
   "secretTokenPlaceholder": { "message": "Token secreto" },
   "oauthClientId": { "message": "ID de cliente de OAuth" },
   "clientIdConfigured": { "message": "Configurado" },
@@ -596,21 +686,31 @@
   "gmailClientIdSaveFailed": { "message": "No se pudo guardar el ID de cliente de Gmail." },
   "gmailClientIdClearFailed": { "message": "No se pudo borrar el ID de cliente de Gmail." },
   "endpointAccessAllowed": { "message": "Acceso al endpoint permitido." },
-  "endpointAccessDenied": { "message": "No se concedió el acceso. Tu servicio personalizado no puede conectarse todavía." },
+  "endpointAccessDenied": {
+    "message": "No se concedió el acceso. Tu servicio personalizado no puede conectarse todavía."
+  },
   "endpointAccessFailed": { "message": "No se pudo permitir el acceso al endpoint." },
   "autoCheckInbox": { "message": "Comprobación automática de la bandeja" },
-  "autoCheckInboxDescription": { "message": "Comprueba si hay correos nuevos automáticamente en segundo plano" },
+  "autoCheckInboxDescription": {
+    "message": "Comprueba si hay correos nuevos automáticamente en segundo plano"
+  },
   "checkInterval": { "message": "Intervalo de comprobación" },
-  "checkIntervalDescription": { "message": "Se usa con la comprobación automática activada. Introduce 3–60 segundos." },
+  "checkIntervalDescription": {
+    "message": "Se usa con la comprobación automática activada. Introduce 3–60 segundos."
+  },
   "checkIntervalAriaDescription": { "message": "Introduce un valor entre 3 y 60 segundos" },
   "configureInChrome": { "message": "Configurar en Chrome" },
   "notAssigned": { "message": "Sin asignar" },
   "unknownEmailService": { "message": "Servicio de correo desconocido: $1" },
   "themeToggleAriaLabel": { "message": "Tema actual: $1. Cambiar a $2." },
-  "settingsLoadError": { "message": "No se pudieron cargar tus ajustes guardados ($1). Se muestran los valores predeterminados; los cambios no se guardarán automáticamente hasta que la carga tenga éxito." },
+  "settingsLoadError": {
+    "message": "No se pudieron cargar tus ajustes guardados ($1). Se muestran los valores predeterminados; los cambios no se guardarán automáticamente hasta que la carga tenga éxito."
+  },
   "healthNoCallsRecorded": { "message": "Aún no hay llamadas registradas" },
   "healthNotChecked": { "message": "Sin revisar" },
-  "healthHintGenerateEmail": { "message": "Genera un correo para empezar a ver el estado en directo." },
+  "healthHintGenerateEmail": {
+    "message": "Genera un correo para empezar a ver el estado en directo."
+  },
   "healthHealthy": { "message": "Saludable" },
   "healthCoolingDown": { "message": "En enfriamiento" },
   "healthOffline": { "message": "Fuera de línea" },
@@ -618,7 +718,9 @@
   "healthDetail": { "message": "$1: $2 · $3% de éxito · ~$4ms de promedio" },
   "healthFailureOne": { "message": "$1 fallo seguido" },
   "healthFailureMany": { "message": "$1 fallos seguidos" },
-  "healthLoadFailed": { "message": "No se pudo cargar el estado de los proveedores ($1). GhostFill lo reintentará automáticamente." },
+  "healthLoadFailed": {
+    "message": "No se pudo cargar el estado de los proveedores ($1). GhostFill lo reintentará automáticamente."
+  },
   "unableToReachServiceWorker": { "message": "No se pudo acceder al service worker" },
   "healthNoProviderData": { "message": "No se devolvieron datos de los proveedores" },
   "unknownError": { "message": "Error desconocido" },
@@ -644,5 +746,7 @@
   "closeSearch": { "message": "Cerrar la búsqueda" },
   "serviceWorkerNoSettings": { "message": "El service worker no devolvió ajustes" },
   "driftzNotePart1": { "message": "Driftz usa " },
-  "driftzNotePart2": { "message": "de forma predeterminada. GhostFill comprueba el dominio devuelto y reintenta cuando es necesario. La aceptación del sitio puede variar." }
+  "driftzNotePart2": {
+    "message": "de forma predeterminada. GhostFill comprueba el dominio devuelto y reintenta cuando es necesario. La aceptación del sitio puede variar."
+  }
 }

@@ -23,6 +23,7 @@
 // │               Listen for AUTO_FILL_OTP → fill → feedback        │
 // └──────────────────────────────────────────────────────────────────┘
 import { PageAnalyzer, resolveLabelText } from '../intelligence/pageAnalyzer';
+import { isElementSafelyVisible } from '../shared/elementVisibility';
 import { safeGetComputedStyle as _safeGetComputedStyle } from '../shared/safeStyles';
 
 import { ExtensionMessage } from '../types';
@@ -32,6 +33,7 @@ import { createLogger } from '../utils/logger';
 import { safeSendMessage } from '../utils/messaging';
 import { AutoFiller } from './autoFiller';
 import { FormDetector } from './formDetector';
+import { subscribeSpaNavigation } from './navigationWatcher';
 import { pageStatus } from './ui/pageStatus';
 
 const log = createLogger('OTPDetector');
@@ -371,36 +373,16 @@ class LayoutCache {
 
 class VisibilityEngine {
   /**
-   * Check if element is visible: non-zero dimensions + no CSS hiding
-   * up to CONFIG.VISIBILITY_MAX_DEPTH ancestor levels.
+   * Check if element and its ancestor chain are genuinely visible using the
+   * shared visual-concealment guard (cached styles/rects avoid layout thrashing).
    */
   static isVisible(el: HTMLElement, cache: LayoutCache): boolean {
-    if (!el.isConnected) {
-      return false;
-    }
-
-    const rect = cache.getRect(el);
-    if (rect.width <= 0 || rect.height <= 0) {
-      return false;
-    }
-
-    let current: HTMLElement | null = el;
-    let depth = 0;
-
-    while (current && depth < CONFIG.VISIBILITY_MAX_DEPTH) {
-      const style = cache.getStyle(current);
-      if (
-        style.display === 'none' ||
-        style.visibility === 'hidden' ||
-        parseFloat(style.opacity || '1') < 0.05
-      ) {
-        return false;
-      }
-      current = current.parentElement;
-      depth++;
-    }
-
-    return true;
+    return isElementSafelyVisible(el, {
+      maxDepth: CONFIG.VISIBILITY_MAX_DEPTH,
+      opacityMin: 0.05,
+      getStyle: (node) => cache.getStyle(node),
+      getRect: (node) => cache.getRect(node),
+    });
   }
 }
 
@@ -1412,17 +1394,12 @@ export class OTPPageDetector {
   // ── Observers & listeners ──
   private mutationObserver: MutationObserver | null = null;
   private focusHandler: ((e: FocusEvent) => void) | null = null;
-  private popstateHandler: (() => void) | null = null;
-  private hashChangeHandler: (() => void) | null = null;
   private unloadHandler: (() => void) | null = null;
   private formSubmitHandler: ((e: Event) => void) | null = null;
   private formSubmittedRecently = false;
 
-  // ── Navigation watcher states ──
-  private titleObserver: MutationObserver | null = null;
-  /** Original history methods captured when the patch was installed. */
-  private originalPushState: History['pushState'] | null = null;
-  private originalReplaceState: History['replaceState'] | null = null;
+  // ── Navigation watcher state ──
+  private unsubNavigation: (() => void) | null = null;
 
   // ── Metrics ──
   private readonly metrics: DetectionMetrics = {
@@ -1505,11 +1482,6 @@ export class OTPPageDetector {
     }
 
     // Navigation
-    if (this.popstateHandler) {
-      window.removeEventListener('popstate', this.popstateHandler);
-      this.popstateHandler = null;
-    }
-
     if (this.unloadHandler) {
       window.removeEventListener('pagehide', this.unloadHandler);
       this.unloadHandler = null;
@@ -1520,7 +1492,7 @@ export class OTPPageDetector {
       this.formSubmitHandler = null;
     }
 
-    // Restore history patch
+    // Unsubscribe from shared SPA navigation watcher
     this.restoreHistoryMethods();
 
     // Remove toast
@@ -1621,87 +1593,15 @@ export class OTPPageDetector {
   }
 
   private installNavigationWatcher(): void {
-    let lastUrl = location.href;
-
-    const fireIfNavigated = (): void => {
-      if (location.href === lastUrl) {
-        return;
-      }
-      lastUrl = location.href;
-      this.onNavigate();
-    };
-
-    // Observe title changes (catches most SPA transitions)
-    const titleEl = document.querySelector('title');
-    if (titleEl) {
-      this.titleObserver = new MutationObserver(() => {
-        fireIfNavigated();
-      });
-      this.titleObserver.observe(titleEl, { childList: true });
-    }
-
-    // Modern event-driven SPA navigation handling (popstate)
-    this.popstateHandler = () => {
-      fireIfNavigated();
-    };
-    window.addEventListener('popstate', this.popstateHandler);
-
-    // SPA route changes that never touch the document title (2026-11-12):
-    // a sign-up wizard that swaps steps with history.pushState kept the
-    // same <title>, so the detector never re-ran and the OTP field that
-    // appeared on the next step was never noticed. Patch the history
-    // methods (same approach the FAB uses) so every client-side route
-    // change re-triggers detection.
-    const history = window.history;
-    this.originalPushState = history.pushState;
-    this.originalReplaceState = history.replaceState;
-
-    const originalPush = history.pushState;
-    const originalReplace = history.replaceState;
-
-    history.pushState = function patchedPushState(
-      this: History,
-      ...args: Parameters<History['pushState']>
-    ): void {
-      originalPush.apply(this, args);
-      fireIfNavigated();
-    };
-    history.replaceState = function patchedReplaceState(
-      this: History,
-      ...args: Parameters<History['replaceState']>
-    ): void {
-      originalReplace.apply(this, args);
-      fireIfNavigated();
-    };
-
-    // Hash-based routers (some wizards) do not touch history at all.
-    this.hashChangeHandler = () => {
-      fireIfNavigated();
-    };
-    window.addEventListener('hashchange', this.hashChangeHandler);
-
+    this.unsubNavigation = subscribeSpaNavigation(() => this.onNavigate());
     this.unloadHandler = () => this.restoreHistoryMethods();
     window.addEventListener('pagehide', this.unloadHandler);
   }
 
   private restoreHistoryMethods(): void {
-    if (this.titleObserver) {
-      this.titleObserver.disconnect();
-      this.titleObserver = null;
-    }
-    if (this.hashChangeHandler) {
-      window.removeEventListener('hashchange', this.hashChangeHandler);
-      this.hashChangeHandler = null;
-    }
-    // Restore the site's own history methods — the extension must not
-    // leave a patched pushState behind after the page is done with it.
-    if (this.originalPushState) {
-      window.history.pushState = this.originalPushState;
-      this.originalPushState = null;
-    }
-    if (this.originalReplaceState) {
-      window.history.replaceState = this.originalReplaceState;
-      this.originalReplaceState = null;
+    if (this.unsubNavigation) {
+      this.unsubNavigation();
+      this.unsubNavigation = null;
     }
   }
 
@@ -2108,18 +2008,54 @@ export class OTPPageDetector {
       return true;
     }
 
+    if (!document.documentElement) {
+      return false;
+    }
+
     return new Promise<boolean>((resolve) => {
-      const timeout = setTimeout(() => {
+      let settled = false;
+      let scheduledHandle: number | ReturnType<typeof setTimeout> | null = null;
+      const useRaf = typeof requestAnimationFrame === 'function';
+
+      const clearScheduled = () => {
+        if (scheduledHandle === null) {
+          return;
+        }
+        if (useRaf && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(scheduledHandle as number);
+        } else {
+          clearTimeout(scheduledHandle as ReturnType<typeof setTimeout>);
+        }
+        scheduledHandle = null;
+      };
+
+      const finish = (found: boolean) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timeout);
+        clearScheduled();
         observer.disconnect();
-        resolve(false);
+        resolve(found);
+      };
+
+      const timeout = setTimeout(() => {
+        finish(false);
       }, timeoutMs);
 
+      // Coalesce bursty framework DOM renders into at most one check per frame.
       const observer = new MutationObserver(() => {
-        if (check()) {
-          clearTimeout(timeout);
-          observer.disconnect();
-          resolve(true);
+        if (settled || scheduledHandle !== null) {
+          return;
         }
+        const runCheck = () => {
+          scheduledHandle = null;
+          if (!settled && check()) {
+            finish(true);
+          }
+        };
+        scheduledHandle = useRaf ? requestAnimationFrame(runCheck) : setTimeout(runCheck, 16);
       });
 
       observer.observe(document.documentElement, {

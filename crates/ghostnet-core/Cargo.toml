@@ -2,6 +2,9 @@
 name = "ghostnet-core"
 version = "0.1.0"
 edition = "2021"
+description = "SIMD-accelerated Rust/Wasm neural and tokenization engine for GhostFill"
+license = "MIT"
+repository = "https://github.com/Xshya19/ghostfill-extension"
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
@@ -11,12 +14,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 wasm-bindgen = "=0.2.100"
-js-sys = "=0.3.77"
-serde = { version = "1.0", features = ["derive"] }
-serde-wasm-bindgen = "0.6"
 
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
+panic = "abort"
 strip = true

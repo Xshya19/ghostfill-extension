@@ -1,3 +1,4 @@
+import { isCssVisuallyConcealed } from '../shared/elementVisibility';
 import { FieldType } from '../types/form.types';
 import { deepQuerySelectorAll, getDeepActiveElement } from '../utils/core';
 import {
@@ -784,13 +785,16 @@ export class VisualStateTracker {
   }
 
   private checkVisibility(el: HTMLElement, style: CSSStyleDeclaration): boolean {
-    if (style.display === 'none') {
+    if (el.hidden || (el as HTMLElement & { inert?: boolean }).inert || el.closest?.('[inert]')) {
       return false;
     }
-    if (style.visibility === 'hidden') {
+    if (isCssVisuallyConcealed(style, { opacityMin: 0.01 })) {
       return false;
     }
-    if (parseFloat(style.opacity) < 0.01) {
+    if (
+      style.transform &&
+      /\bscale[XY]?\(\s*0+(?:\.0+)?(?:\s*,\s*0+(?:\.0+)?)?\s*\)/i.test(style.transform)
+    ) {
       return false;
     }
     if (el.offsetWidth <= 0 || el.offsetHeight <= 0) {
@@ -799,8 +803,11 @@ export class VisualStateTracker {
 
     let curr: HTMLElement | null = el.parentElement;
     while (curr) {
+      if (curr.hidden) {
+        return false;
+      }
       const pStyle = this.getCachedStyle(curr);
-      if (pStyle.display === 'none') {
+      if (isCssVisuallyConcealed(pStyle, { opacityMin: 0.01, checkOverflowZeroBox: true })) {
         return false;
       }
       if (pStyle.overflow === 'hidden' && (curr.offsetWidth === 0 || curr.offsetHeight === 0)) {
@@ -1138,7 +1145,11 @@ function isVisible(el: Fillable): {
   const style = window.getComputedStyle(el);
   const rect = el.getBoundingClientRect();
   const opacityZero = parseFloat(style.opacity || '1') === 0;
-  const hiddenByCss = style.display === 'none' || style.visibility === 'hidden';
+  const hiddenByCss =
+    el.hidden ||
+    (el as HTMLElement & { inert?: boolean }).inert ||
+    Boolean(el.closest?.('[inert]')) ||
+    isCssVisuallyConcealed(style, { allowZeroOpacity: true });
   const offscreen =
     rect.bottom < 0 ||
     rect.right < 0 ||

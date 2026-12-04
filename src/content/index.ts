@@ -648,9 +648,9 @@ function init(): void {
         chrome.runtime.onMessage.removeListener(mainRuntimeListener);
         mainRuntimeListener = null;
       }
-      window.removeEventListener('beforeunload', cleanupHandler);
+      window.removeEventListener('pagehide', cleanupHandler);
     };
-    window.addEventListener('beforeunload', cleanupHandler);
+    window.addEventListener('pagehide', cleanupHandler);
 
     log.debug('Content script initialized');
   } catch (error) {

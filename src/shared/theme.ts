@@ -166,8 +166,13 @@ export const TOKENS = {
   glassBlur: '26px',
   glassControl:
     'radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.09), transparent 65%), linear-gradient(155deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02))',
+  glassControlHover:
+    'radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.16), transparent 65%), linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05))',
+  glassControlShadow: '0 2px 6px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.09)',
+  glassAccent: 'linear-gradient(155deg, rgba(24, 122, 232, 0.92), rgba(0, 82, 184, 0.94))',
   glassPanel: 'linear-gradient(150deg, rgba(57, 60, 68, 0.7), rgba(39, 42, 48, 0.55))',
   glassElevated: 'rgba(42, 45, 52, 0.96)',
+  glassElevatedShadow: '0 20px 48px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.24)',
   glassContentStrong: 'rgba(43, 46, 53, 0.88)',
   glassStroke: 'rgba(255, 255, 255, 0.1)',
   glassInner: 'inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.12)',
@@ -298,8 +303,12 @@ export function generateHostTokens(): string {
     --gf-glass-shadow: ${TOKENS.glassShadow};
     --gf-glass-blur: ${TOKENS.glassBlur};
     --gf-glass-control: ${TOKENS.glassControl};
+    --gf-glass-control-hover: ${TOKENS.glassControlHover};
+    --gf-glass-control-shadow: ${TOKENS.glassControlShadow};
+    --gf-glass-accent: ${TOKENS.glassAccent};
     --gf-glass-panel: ${TOKENS.glassPanel};
     --gf-glass-elevated: ${TOKENS.glassElevated};
+    --gf-glass-elevated-shadow: ${TOKENS.glassElevatedShadow};
     --gf-glass-content-strong: ${TOKENS.glassContentStrong};
     --gf-glass-stroke: ${TOKENS.glassStroke};
     --gf-glass-inner: ${TOKENS.glassInner};
@@ -443,10 +452,16 @@ export function generateHostThemeStyles(): string {
       --gf-glass-highlight: rgba(255, 255, 255, 0.78);
       --gf-glass-shadow: 0 8px 24px rgba(29, 38, 54, 0.07), 0 1px 3px rgba(29, 38, 54, 0.04);
       --gf-glass-control:
-        radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.42), transparent 65%),
-        linear-gradient(155deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.22));
+        radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.48), transparent 65%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.26));
+      --gf-glass-control-hover:
+        radial-gradient(ellipse at 35% 0%, rgba(255, 255, 255, 0.62), transparent 65%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.42));
+      --gf-glass-control-shadow: 0 1px 3px rgba(24, 34, 52, 0.07);
+      --gf-glass-accent: linear-gradient(155deg, rgba(0, 96, 202, 0.95), rgba(0, 72, 162, 0.92));
       --gf-glass-panel: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.82) 60%, rgba(255, 255, 255, 0.86));
       --gf-glass-elevated: rgba(250, 251, 253, 0.94);
+      --gf-glass-elevated-shadow: 0 20px 48px rgba(24, 36, 56, 0.16), 0 4px 12px rgba(24, 36, 56, 0.07);
       --gf-glass-content-strong: rgba(255, 255, 255, 0.9);
       --gf-glass-stroke: rgba(60, 67, 80, 0.16);
       --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.78);

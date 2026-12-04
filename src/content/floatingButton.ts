@@ -44,6 +44,7 @@ import { glassIconMap } from './glassLensMap';
 import { pageStatus } from './ui/pageStatus';
 
 const log = createLogger('FloatingButton');
+let sharedFabStyleSheet: CSSStyleSheet | null = null;
 
 // ═══════════════════════════════════════════════════════════════
 //  §0  C O N S T A N T S
@@ -595,6 +596,7 @@ export class FloatingButton {
       },
       onPlace: (placement) => this.applyPlacement(placement),
       onHide: () => this.setState('hidden'),
+      onEscapeBeforeDismiss: () => this.closeMenuToIdle(),
       onDecision: (decision, field) => {
         log.debug('[fab-gate]', {
           presence: decision.presence,
@@ -962,6 +964,24 @@ export class FloatingButton {
     this.hideTooltip();
   }
 
+  /** Schedule return to idle/hidden after feedback, cancelling any prior reset timer. */
+  private scheduleStateReset(delayMs: number): void {
+    if (this.stateResetTimeout !== null) {
+      clearTimeout(this.stateResetTimeout);
+      this.stateResetTimeout = null;
+    }
+    this.stateResetTimeout = setTimeout(() => {
+      this.stateResetTimeout = null;
+      this.clearStatusTooltip();
+      // Keep FAB visible if the user is still in the form field
+      if (this.isCurrentFieldFocused()) {
+        this.setState('idle');
+      } else {
+        this.setState('hidden');
+      }
+    }, delayMs);
+  }
+
   private applySuccess(message?: string): void {
     if (!this.button) {
       return;
@@ -971,7 +991,7 @@ export class FloatingButton {
       this.container?.style.setProperty('display', 'block', 'important');
       this.container?.style.setProperty('visibility', 'visible', 'important');
     }
-    this.button.classList.remove('gf-loading');
+    this.button.classList.remove('gf-loading', 'gf-error');
     this.button.classList.add('gf-success');
     setHTML(this.button, IconSystem.getSuccess());
 
@@ -983,15 +1003,7 @@ export class FloatingButton {
       this.hideTooltip();
     }
 
-    this.stateResetTimeout = setTimeout(() => {
-      this.clearStatusTooltip();
-      // Keep FAB visible if the user is still in the form field
-      if (this.isCurrentFieldFocused()) {
-        this.setState('idle');
-      } else {
-        this.setState('hidden');
-      }
-    }, TIMING_MS.SUCCESS_DISPLAY);
+    this.scheduleStateReset(TIMING_MS.SUCCESS_DISPLAY);
   }
 
   private applyError(message?: string): void {
@@ -1003,7 +1015,7 @@ export class FloatingButton {
       this.container?.style.setProperty('display', 'block', 'important');
       this.container?.style.setProperty('visibility', 'visible', 'important');
     }
-    this.button.classList.remove('gf-loading');
+    this.button.classList.remove('gf-loading', 'gf-success');
     this.button.classList.add('gf-error');
     setHTML(this.button, IconSystem.getError());
 
@@ -1013,14 +1025,7 @@ export class FloatingButton {
       this.hideTooltip();
     }
 
-    this.stateResetTimeout = setTimeout(() => {
-      this.clearStatusTooltip();
-      if (this.isCurrentFieldFocused()) {
-        this.setState('idle');
-      } else {
-        this.setState('hidden');
-      }
-    }, TIMING_MS.ERROR_DISPLAY);
+    this.scheduleStateReset(TIMING_MS.ERROR_DISPLAY);
   }
 
   private applyMenuOpen(): void {
@@ -1096,9 +1101,21 @@ export class FloatingButton {
 
     this.shadowRoot = this.container.attachShadow({ mode: 'closed' });
 
-    const styles = document.createElement('style');
-    styles.textContent = this.getStyles();
-    this.shadowRoot.appendChild(styles);
+    if (
+      typeof CSSStyleSheet !== 'undefined' &&
+      'replaceSync' in CSSStyleSheet.prototype &&
+      'adoptedStyleSheets' in this.shadowRoot
+    ) {
+      if (!sharedFabStyleSheet) {
+        sharedFabStyleSheet = new CSSStyleSheet();
+        sharedFabStyleSheet.replaceSync(this.getStyles());
+      }
+      this.shadowRoot.adoptedStyleSheets = [sharedFabStyleSheet];
+    } else {
+      const styles = document.createElement('style');
+      styles.textContent = this.getStyles();
+      this.shadowRoot.appendChild(styles);
+    }
 
     // Keep the SDF lens definition inside this closed shadow root. A data URI
     // avoids extra extension resource exposure and lets strict host CSPs fall
@@ -1298,6 +1315,9 @@ export class FloatingButton {
 
     // ── Keyboard Navigation ───────────────────────────────
     this.button.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented) {
+        return;
+      }
       switch (e.key) {
         case 'Enter':
         case ' ':
@@ -1308,7 +1328,11 @@ export class FloatingButton {
           });
           break;
         case 'Escape':
-          this.setState('hidden');
+          if (this.closeMenuToIdle()) {
+            e.preventDefault();
+          } else {
+            this.setState('hidden');
+          }
           break;
         case 'ArrowDown':
           e.preventDefault();
@@ -1531,8 +1555,7 @@ export class FloatingButton {
           break;
         case 'Escape':
           e.preventDefault();
-          this.setState('idle');
-          this.button?.focus();
+          this.closeMenuToIdle();
           break;
         case 'Home':
           e.preventDefault();
@@ -1554,8 +1577,7 @@ export class FloatingButton {
                 : idx + 1;
             items[nextIndex]?.focus();
           } else {
-            this.setState('idle');
-            this.button?.focus();
+            this.closeMenuToIdle();
           }
           break;
       }
@@ -1563,6 +1585,16 @@ export class FloatingButton {
 
     this.menuKeyboardHandler = handler;
     this.menu.addEventListener('keydown', handler);
+  }
+
+  /** Close the quick-actions menu back to idle and restore focus to the trigger button. */
+  private closeMenuToIdle(): boolean {
+    if (this.state !== 'menu-open') {
+      return false;
+    }
+    this.setState('idle');
+    this.button?.focus();
+    return true;
   }
 
   private closeMenuSilent(): void {

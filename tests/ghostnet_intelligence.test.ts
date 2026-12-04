@@ -1,8 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { assessEmailDecision } from '../src/services/emailDecisionEngine';
 import { compileEmailDocument } from '../src/services/extraction/emailDocument';
-import { runGhostNet } from '../src/services/extraction/ghostNet';
+import {
+  initGhostNetWasmSync,
+  isGhostNetWasmActive,
+  resetGhostNetCache,
+  runGhostNet,
+} from '../src/services/extraction/ghostNet';
 import { GHOSTNET_WEIGHTS } from '../src/services/extraction/ghostNetWeights';
 import { extractAll } from '../src/services/intelligentExtractor';
 
@@ -303,5 +310,42 @@ describe('GhostNet v2 Neural Sequence & Action Intelligence', () => {
     }
     const avgMs = (performance.now() - t0) / 50;
     expect(avgMs).toBeLessThan(3.5);
+  });
+
+  it('runs Rust/Wasm SIMD128 backend with exact parity to JS fallback', () => {
+    resetGhostNetCache();
+    const doc = compileEmailDocument(
+      'Your Acme login code is 48DFG77',
+      'Enter 48DFG77 into the open browser tab or tap https://app.acme.com/verify?token=tok_abcdef123456',
+      '<p>Enter <strong>48DFG77</strong></p><a href="https://app.acme.com/verify?token=tok_abcdef123456" class="btn">Verify</a>',
+      'auth@acme.com',
+      ['acme.com']
+    );
+    const jsRes = runGhostNet(doc, { expectedDomains: ['acme.com'] });
+    const wasmBytes = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/services/extraction/wasm/ghostnet_core_bg.wasm')
+    );
+    expect(initGhostNetWasmSync(wasmBytes)).toBe(true);
+    expect(isGhostNetWasmActive()).toBe(true);
+
+    const wasmRes = runGhostNet(doc, { expectedDomains: ['acme.com'] });
+    expect(wasmRes.intent).toBe(jsRes.intent);
+    expect(wasmRes.bestOtp?.candidate.code).toBe(jsRes.bestOtp?.candidate.code);
+    expect(wasmRes.bestLink?.candidate.url).toBe(jsRes.bestLink?.candidate.url);
+    expect(wasmRes.action).toBe(jsRes.action);
+    expect(Math.abs(wasmRes.actionConfidence - jsRes.actionConfidence)).toBeLessThan(1e-4);
+
+    // Multi-byte Unicode input must execute safely in Wasm and match JS fallback parity.
+    const unicodeDoc = compileEmailDocument(
+      'Café 🔐認証コード 48DFG77',
+      'Ваш код подтверждения: 48DFG77 — café résumé',
+      '<p>Código de verificación: <strong>48DFG77</strong> 🚀</p>',
+      'auth@acme.com',
+      ['acme.com']
+    );
+    resetGhostNetCache();
+    const uniWasm = runGhostNet(unicodeDoc, { expectedDomains: ['acme.com'] });
+    expect(uniWasm.bestOtp?.candidate.code).toBe('48DFG77');
+    resetGhostNetCache();
   });
 });

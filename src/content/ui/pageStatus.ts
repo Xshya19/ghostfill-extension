@@ -20,13 +20,13 @@ const STYLES = `
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 64px;
-    padding: 8px 8px 8px 16px;
+    min-height: 52px;
+    padding: 6px 6px 6px 14px;
     color: var(--gf-ink);
     background: var(--gf-glass-solid);
     border: 1px solid var(--gf-glass-stroke);
-    border-radius: 20px;
-    box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
+    border-radius: 999px;
+    box-shadow: var(--gf-glass-elevated-shadow), var(--gf-glass-inner);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-6px);
@@ -34,6 +34,8 @@ const STYLES = `
     pointer-events: auto;
   }
   .status-banner.visible { opacity: 1; visibility: visible; transform: translateY(0); }
+  .status-banner.success { border-color: rgba(var(--gf-mint-rgb), 0.34); }
+  .status-banner.error { border-color: rgba(var(--gf-coral-rgb), 0.38); }
   .status-icon, .spinner { width: 18px; height: 18px; flex: 0 0 auto; color: var(--gf-primary); }
   .status-banner.success .status-icon { color: var(--gf-mint-text); }
   .status-banner.error .status-icon { color: var(--gf-coral-text); }
@@ -59,10 +61,11 @@ const STYLES = `
     height: 44px;
     padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 999px;
     background: transparent;
     color: var(--gf-ink-soft);
     cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
   }
   .close-btn:hover { background: var(--gf-glass-control); color: var(--gf-ink); }
   .close-btn:focus-visible { outline: 2px solid var(--gf-primary); outline-offset: -2px; }
@@ -156,7 +159,11 @@ class PageStatusInjector {
     this.liveRegion.setAttribute('role', 'status');
     this.liveRegion.setAttribute('aria-live', 'polite');
     this.liveRegion.setAttribute('aria-atomic', 'true');
-    if (typeof CSSStyleSheet !== 'undefined' && 'replaceSync' in CSSStyleSheet.prototype) {
+    if (
+      typeof CSSStyleSheet !== 'undefined' &&
+      'replaceSync' in CSSStyleSheet.prototype &&
+      'adoptedStyleSheets' in shadow
+    ) {
       if (!sharedStyleSheet) {
         sharedStyleSheet = new CSSStyleSheet();
         sharedStyleSheet.replaceSync(STYLES);
@@ -171,6 +178,7 @@ class PageStatusInjector {
     document.body.appendChild(this.container);
     this.unsubscribeTheme = initTheme(this.container);
     document.addEventListener('visibilitychange', this.syncHideTimer);
+    document.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('pagehide', this.destroy, { once: true });
   }
 
@@ -258,7 +266,14 @@ class PageStatusInjector {
     }
   }
 
-  private destroy = (): void => {
+  /** Dismiss the non-modal status banner on Escape without stealing page focus. */
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && !event.defaultPrevented && this.getIsVisible()) {
+      this.hide();
+    }
+  };
+
+  destroy = (): void => {
     this.cancelPending();
     this.unsubscribeTheme?.();
     this.unsubscribeTheme = null;
@@ -270,6 +285,7 @@ class PageStatusInjector {
     this.hovered = false;
     this.focused = false;
     document.removeEventListener('visibilitychange', this.syncHideTimer);
+    document.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('pagehide', this.destroy);
   };
 }

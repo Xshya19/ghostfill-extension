@@ -11,11 +11,8 @@ const fs = require('fs');
 const root = path.resolve(__dirname, '..');
 
 const entry =
-  process.argv.find((a) => a.startsWith('--entry='))?.split('=')[1] ??
-  'src/background/index.ts';
-const maxDepth = Number(
-  process.argv.find((a) => a.startsWith('--depth='))?.split('=')[1] ?? 60
-);
+  process.argv.find((a) => a.startsWith('--entry='))?.split('=')[1] ?? 'src/background/index.ts';
+const maxDepth = Number(process.argv.find((a) => a.startsWith('--depth='))?.split('=')[1] ?? 60);
 
 const fileCache = new Map();
 const unresolvedMap = new Map();
@@ -31,11 +28,7 @@ function resolveModule(fromFile, specifier) {
     } else {
       // Try tsconfig paths alias '@'
       const tsconfig = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
-      const parsed = ts.parseJsonConfigFileContent(
-        tsconfig.config,
-        ts.sys,
-        root
-      );
+      const parsed = ts.parseJsonConfigFileContent(tsconfig.config, ts.sys, root);
       const lookup = ts.resolveModuleName(specifier, fromFile, parsed.options, ts.sys);
       if (lookup.resolvedModule) resolved = lookup.resolvedModule.resolvedFileName;
     }
@@ -85,10 +78,7 @@ function getImports(file) {
   );
   const specifiers = [];
   const visit = (node) => {
-    if (
-      ts.isImportDeclaration(node) ||
-      (ts.isExportDeclaration(node) && node.moduleSpecifier)
-    ) {
+    if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
       const spec = node.moduleSpecifier;
       if (spec && ts.isStringLiteral(spec)) {
         specifiers.push(spec.text);
@@ -117,9 +107,7 @@ const adj = new Map(); // file -> [files]
 function collect(file, depth) {
   if (adj.has(file) || depth > maxDepth) return;
   adj.set(file, []);
-  const targets = getImports(file).filter(
-    (f) => !f.includes('/node_modules/')
-  );
+  const targets = getImports(file).filter((f) => !f.includes('/node_modules/'));
   adj.set(file, targets);
   for (const t of targets) collect(t, depth + 1);
 }
@@ -187,12 +175,8 @@ uniqueCycles.forEach((cyc, i) => {
 });
 
 // Report module load order stats (top 20 modules with most deps)
-const sorted = [...adj.entries()]
-  .sort((a, b) => b[1].length - a[1].length)
-  .slice(0, 20);
+const sorted = [...adj.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 20);
 console.log('Top 20 modules by dependency count:');
 for (const [f, deps] of sorted) {
-  console.log(
-    `  ${path.relative(root, f).replace(/\\/g, '/')} (${deps.length} deps)`
-  );
+  console.log(`  ${path.relative(root, f).replace(/\\/g, '/')} (${deps.length} deps)`);
 }

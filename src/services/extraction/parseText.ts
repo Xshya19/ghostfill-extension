@@ -4,6 +4,8 @@
 // Sanitization is for rendering; this is for parsing.
 // ═══════════════════════════════════════════════════════════════════════
 
+import { stripInvisibleSmugglingChars } from '../../utils/sanitization.core';
+
 const NAMED: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -21,6 +23,8 @@ const NAMED: Record<string, string> = {
   zwnj: '',
   zwj: '',
   shy: '',
+  lrm: '',
+  rlm: '',
 };
 
 export function decodeEntities(s: string): string {
@@ -39,7 +43,7 @@ export function decodeEntities(s: string): string {
     }
     out = next;
   }
-  return out;
+  return stripInvisibleSmugglingChars(out);
 }
 
 function safeCp(n: number): string {
@@ -52,9 +56,6 @@ function safeCp(n: number): string {
     return '';
   }
 }
-
-/** Invisible chars used to split OTPs and defeat regex. Must die before parsing. */
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD\u180E]/g;
 
 /* Homoglyph fold: only for comparison, never for the emitted code. */
 const HOMOGLYPH: Record<string, string> = {
@@ -108,7 +109,7 @@ export function prepareForParsing(
   textBody: string,
   htmlBody: string
 ): ParsedEmail {
-  const html = (htmlBody || '').replace(INVISIBLE, '');
+  const html = stripInvisibleSmugglingChars(htmlBody || '');
   const htmlDecoded = decodeEntities(html);
 
   let text: string;
@@ -123,7 +124,7 @@ export function prepareForParsing(
     text = decodeEntities(text);
   } else {
     // CRITICAL: plaintext must NOT be entity-encoded. Decode only.
-    text = decodeEntities((textBody || '').replace(INVISIBLE, ''));
+    text = decodeEntities(stripInvisibleSmugglingChars(textBody || ''));
   }
 
   text = text
@@ -131,6 +132,6 @@ export function prepareForParsing(
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  const subj = decodeEntities((subject || '').replace(INVISIBLE, '')).trim();
+  const subj = decodeEntities(stripInvisibleSmugglingChars(subject || '')).trim();
   return { text: `${subj}\n\n${text}`, html, htmlDecoded, subject: subj };
 }

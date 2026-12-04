@@ -99,10 +99,9 @@ export type MenuIconName =
   | 'eye-off'
   | 'settings';
 
-const menuShell = (body: string, accent = 'var(--gf-primary, #8b8fff)'): string => `
+const menuShell = (body: string, _accent = 'var(--gf-primary, #0a84ff)'): string => `
   <svg class="gf-menu-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" role="presentation" xmlns="http://www.w3.org/2000/svg">
     <circle class="gf-menu-symbol__plate" cx="12" cy="12" r="9.2" fill="currentColor" opacity=".08"/>
-    <path d="M5.2 17.9 17.9 5.2" stroke="${accent}" stroke-width="1.35" stroke-linecap="round" opacity=".5"/>
     ${body}
   </svg>`;
 

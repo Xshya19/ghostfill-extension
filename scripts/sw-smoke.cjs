@@ -225,7 +225,11 @@ try {
 
   // Drive the service-worker lifecycle to exercise the full boot path.
   const dispatchBoot = () => {
-    chrome.runtime.onInstalled.dispatch({ reason: 'install', previousVersion: undefined, id: 'mdjmmlffcgljdgimjehgnhicjdmhmkco' });
+    chrome.runtime.onInstalled.dispatch({
+      reason: 'install',
+      previousVersion: undefined,
+      id: 'mdjmmlffcgljdgimjehgnhicjdmhmkco',
+    });
     chrome.runtime.onStartup.dispatch();
   };
   try {
@@ -247,4 +251,3 @@ try {
   console.error('ERROR_MESSAGE:', String(err));
   process.exit(1);
 }
-

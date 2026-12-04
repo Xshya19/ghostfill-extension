@@ -25,6 +25,14 @@ class CssMinifyPlugin {
             const source = compilation.assets[assetName].source().toString();
             const result = new CleanCSS({ level: 2 }).minify(source);
 
+            for (const err of result.errors) {
+              compilation.errors.push(new webpack.WebpackError(`CleanCSS (${assetName}): ${err}`));
+            }
+            for (const warn of result.warnings) {
+              compilation.warnings.push(
+                new webpack.WebpackError(`CleanCSS (${assetName}): ${warn}`)
+              );
+            }
             if (!result.errors.length) {
               compilation.updateAsset(assetName, new webpack.sources.RawSource(result.styles));
             }
@@ -306,6 +314,10 @@ module.exports = (env = {}, argv = {}) => {
           { from: 'manifest.json', to: 'manifest.json', transform: buildManifest },
           { from: 'public/assets', to: 'assets' },
           { from: 'public/_locales', to: '_locales' },
+          {
+            from: 'src/services/extraction/wasm/ghostnet_core_bg.wasm',
+            to: 'ghostnet_core_bg.wasm',
+          },
           { from: 'Update GhostFill.cmd', to: 'Update GhostFill.cmd' },
           { from: 'scripts/update-extension.ps1', to: 'scripts/update-extension.ps1' },
           {

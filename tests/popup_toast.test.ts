@@ -1,14 +1,30 @@
 import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it } from 'vitest';
 import { Toast } from '../src/frontend/ui';
 
 describe('popup toast', () => {
   it('does not render an empty pill after its message clears', () => {
-    expect(renderToStaticMarkup(React.createElement(Toast, { message: null }))).not.toContain(
-      'class="gf-toast"'
-    );
-    expect(renderToStaticMarkup(React.createElement(Toast, { message: 'Copied' }))).toContain(
-      'Copied'
-    );
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+
+    try {
+      flushSync(() => {
+        root.render(React.createElement(Toast, { message: null }));
+      });
+      expect(container.querySelector('.gf-toast')).toBeNull();
+
+      flushSync(() => {
+        root.render(React.createElement(Toast, { message: 'Copied' }));
+      });
+      expect(container.textContent).toContain('Copied');
+    } finally {
+      flushSync(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
   });
 });

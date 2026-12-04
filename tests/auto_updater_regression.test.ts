@@ -48,4 +48,34 @@ describe('update notification dismissal', () => {
     expect(notify).toHaveBeenCalledTimes(2);
     expect(store.get('availableUpdate')).toMatchObject({ version, dismissed: false });
   });
+
+  it('rejects untrusted release and download URLs returned by the update metadata', async () => {
+    const notify = vi.fn().mockResolvedValue('notification');
+    vi.stubGlobal('chrome', {
+      runtime: { getManifest: () => ({ version: '1.0.0' }), getURL: (path: string) => path },
+      notifications: { create: notify },
+    });
+    vi.stubGlobal('fetch', async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v1.9.0',
+        html_url: 'javascript:alert(1)',
+        draft: false,
+        prerelease: false,
+        assets: [
+          {
+            name: 'ghostfill-extension-v1.9.0.zip',
+            browser_download_url: 'https://evil.example/ghostfill-extension-v1.9.0.zip',
+          },
+        ],
+      }),
+    }));
+
+    await runUpdateCheck();
+    expect(store.get('availableUpdate')).toMatchObject({
+      version: '1.9.0',
+      releaseUrl: 'https://github.com/Xshya19/ghostfill-extension/releases',
+      downloadUrl: null,
+    });
+  });
 });
