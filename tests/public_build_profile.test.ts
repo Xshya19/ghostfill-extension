@@ -25,20 +25,28 @@ const packageJson = JSON.parse(readProjectFile('package.json')) as {
 
 const webpackConfig = readProjectFile('webpack.config.cjs');
 
+const ciWorkflow = readProjectFile('.github/workflows/ci.yml');
+const releaseWorkflow = readProjectFile('.github/workflows/release.yml');
+
 describe('build profiles', () => {
-  it('makes the full profile the default for normal builds and packages', () => {
+  it('always builds the full profile (Gmail + Temp Mail) across all build and package scripts', () => {
     expect(packageJson.scripts.build).toContain('profile=full');
     expect(packageJson.scripts['build:dev']).toContain('profile=full');
     expect(packageJson.scripts['build:full']).toBe('npm run build');
     expect(packageJson.scripts['build:full:dev']).toBe('npm run build:dev');
     expect(packageJson.scripts['build:zip']).toContain('npm run build');
-    expect(packageJson.scripts['build:public']).toContain('profile=public');
-    expect(packageJson.scripts['build:public:dev']).toContain('profile=public');
-    expect(packageJson.scripts['build:public:zip']).toContain('npm run build:public');
-    expect(webpackConfig).toContain("env.profile === 'public' ? 'public' : 'full'");
+    expect(packageJson.scripts['build:public']).toBe('npm run build');
+    expect(packageJson.scripts['build:public:dev']).toBe('npm run build:dev');
+    expect(packageJson.scripts['build:public:zip']).toBe('npm run build:zip');
+    expect(webpackConfig).toContain("const buildProfile = 'full';");
+    expect(webpackConfig).toContain('{ ...publicManifest, ...fullManifestOverrides }');
+    expect(ciWorkflow).not.toContain('build:public');
+    expect(releaseWorkflow).not.toContain('build:public');
+    expect(releaseWorkflow).toContain('npm run build');
+    expect(releaseWorkflow).toContain('oauth2');
   });
 
-  it('keeps the restricted manifest available only through the explicit public profile', () => {
+  it('keeps base manifest.json clean while webpack unconditionally merges manifest.full-overrides.json', () => {
     expect(publicManifest.permissions).not.toContain('identity');
     expect(publicManifest.permissions).not.toContain('scripting');
     expect(publicManifest.oauth2).toBeUndefined();

@@ -56,7 +56,7 @@ const EMPTY_MODAL: ConfirmModalState = {
   open: false,
   title: '',
   message: '',
-  action: () => {},
+  action: () => { },
   type: 'warning',
 };
 
@@ -119,7 +119,7 @@ function validateSettings(s: UserSettings): SettingsFormErrors {
   // ALL_VALIDATED_FIELDS were never checked — silently accepting
   // nonsensical values. Now they are.
   const { length } = s.passwordDefaults;
-  if (length < 8) {
+  if (!Number.isFinite(length) || length < 8) {
     errors.passwordDefaults = {
       ...errors.passwordDefaults,
       length: t('passwordLengthMin'),
@@ -368,7 +368,7 @@ const ConfirmModal: React.FC<{
         }
       }}
     >
-      {}
+      { }
       <div
         ref={modalRef}
         className="modal-content liquid-glass"
@@ -555,6 +555,8 @@ const OptionsApp: React.FC = () => {
   const sessionSecretsRef = useRef<SessionSecretsState>({ customDomainKey: '' });
   const pendingSecretValuesRef = useRef<Partial<Record<'customDomainKey', string>>>({});
   const failedSecretKeyRef = useRef<'customDomainKey' | null>(null);
+  const failedClearDataRef = useRef(false);
+  const [customDomainKeyError, setCustomDomainKeyError] = useState<string | undefined>(undefined);
 
   // Auto-save when settings change (skip first load)
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -586,7 +588,7 @@ const OptionsApp: React.FC = () => {
           const currentSettings = settingsOverride ?? settingsRef.current;
           const errors = validateSettings(currentSettings);
           setFormErrors(errors);
-          if (revealValidationErrors || Object.keys(errors).length > 0) {
+          if (revealValidationErrors) {
             setTouchedFields(ALL_VALIDATED_FIELDS);
           }
 
@@ -647,6 +649,7 @@ const OptionsApp: React.FC = () => {
             }
 
             failedSecretKeyRef.current = null;
+            failedClearDataRef.current = false;
             setSaveState('saved');
             scheduleSavedToastReset();
             previousSettingsRef.current = { ...currentSettings };
@@ -820,17 +823,22 @@ const OptionsApp: React.FC = () => {
       delete pendingSecretValuesRef.current[key];
       clearSavedToastTimer();
       setSaveState('saving');
+      setCustomDomainKeyError(undefined);
       try {
         await (value
           ? storageService.setCustomDomainKey(value)
           : storageService.clearSessionSecret(key));
         failedSecretKeyRef.current = null;
+        failedClearDataRef.current = false;
         setSaveState('saved');
         scheduleSavedToastReset();
         return true;
       } catch (error) {
         log.error('Failed to set session secret', error);
         failedSecretKeyRef.current = key;
+        setCustomDomainKeyError(
+          error instanceof Error && error.message ? error.message : t('retryFailedSave')
+        );
         setSaveState('failed');
         return false;
       }
@@ -920,7 +928,32 @@ const OptionsApp: React.FC = () => {
     }
   }, [persistSessionSecret, saveSettings]);
 
+  const runClearData = useCallback(async (): Promise<void> => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    setSaveState('saving');
+    try {
+      const response = await chrome.runtime.sendMessage({ action: 'CLEAR_DATA' });
+      if (!response?.success) {
+        throw new Error(response?.error || 'Failed to clear extension data');
+      }
+      failedClearDataRef.current = false;
+      setSaveState('idle');
+      window.location.reload();
+    } catch (error) {
+      log.error('Failed to clear extension data', error);
+      failedClearDataRef.current = true;
+      setSaveState('failed');
+    }
+  }, []);
+
   const retryFailedSave = useCallback((): void => {
+    if (failedClearDataRef.current) {
+      void runClearData();
+      return;
+    }
     if (failedSecretKeyRef.current) {
       const key = failedSecretKeyRef.current;
       const promise = persistSessionSecret(key, sessionSecretsRef.current[key]);
@@ -933,7 +966,7 @@ const OptionsApp: React.FC = () => {
       return;
     }
     void saveSettings(undefined, true);
-  }, [persistSessionSecret, saveSettings]);
+  }, [persistSessionSecret, runClearData, saveSettings]);
 
   const handlePasswordDefaultChange = useCallback(
     (key: keyof UserSettings['passwordDefaults'], value: any) => {
@@ -956,7 +989,10 @@ const OptionsApp: React.FC = () => {
           const targetTab: TabId =
             firstError === 'passwordDefaults'
               ? 'password'
-              : firstError === 'customDomain'
+              : firstError === 'customDomain' ||
+                  firstError === 'customDomainUrl' ||
+                  firstError === 'preferredEmailService' ||
+                  firstError === 'checkIntervalSeconds'
                 ? 'email'
                 : firstError === 'historyRetentionDays'
                   ? 'privacy'
@@ -1008,25 +1044,10 @@ const OptionsApp: React.FC = () => {
       type: 'danger',
       confirmText: t('clearAllDataAction'),
       action: () => {
-        void (async () => {
-          if (autoSaveTimerRef.current) {
-            clearTimeout(autoSaveTimerRef.current);
-          }
-          try {
-            const response = await chrome.runtime.sendMessage({ action: 'CLEAR_DATA' });
-            if (!response?.success) {
-              throw new Error(response?.error || 'Failed to clear extension data');
-            }
-            setSaveState('idle');
-            window.location.reload();
-          } catch (error) {
-            log.error('Failed to clear extension data', error);
-            setSaveState('failed');
-          }
-        })();
+        void runClearData();
       },
     });
-  }, []);
+  }, [runClearData]);
 
   // ═══════════════════════════════════════════════════════════
   //  §5.6  T A B   R O U T I N G
@@ -1044,6 +1065,7 @@ const OptionsApp: React.FC = () => {
             onSettingChange={handleChange}
             sessionSecrets={sessionSecrets}
             onSessionSecretChange={handleSessionSecretChange}
+            customDomainKeyError={customDomainKeyError}
             fieldHasError={fieldHasError}
             getFieldError={getFieldError}
             onFieldBlur={handleFieldBlur}
@@ -1091,7 +1113,7 @@ const OptionsApp: React.FC = () => {
                 type: 'warning',
                 confirmText: t('acknowledge'),
                 showCancel: false,
-                action: () => {},
+                action: () => { },
               });
             }}
           />
@@ -1111,6 +1133,7 @@ const OptionsApp: React.FC = () => {
     handleSessionSecretChange,
     handlePasswordDefaultChange,
     handleSettingsImport,
+    customDomainKeyError,
     handleReset,
     handleClearData,
     flushPendingSaves,
@@ -1219,15 +1242,7 @@ const OptionsApp: React.FC = () => {
       )}
 
       {/* ── Dashboard ── */}
-      <div
-        className="dashboard-layout"
-        aria-hidden={confirmModal.open ? 'true' : undefined}
-        ref={(el) => {
-          if (el) {
-            el.inert = confirmModal.open;
-          }
-        }}
-      >
+      <div className="dashboard-layout">
         <Sidebar activeTab={activeTab} onTabChange={selectTabFromSidebar} />
         <main
           className="options-main"
@@ -1297,18 +1312,26 @@ const SaveStatusIndicator: React.FC<{
   const label = saveLabel(state);
   const cls = `options-save-indicator liquid-glass options-save-indicator-${state === 'invalid' ? 'failed' : state}`;
   const StatusIcon =
-    state === 'saved' ? Check : state === 'failed' || state === 'invalid' ? AlertCircle : Clock;
+    state === 'saved'
+      ? Check
+      : state === 'failed' || state === 'invalid'
+        ? AlertCircle
+        : state === 'saving'
+          ? Loader2
+          : Clock;
+  const iconClass =
+    state === 'saving' ? 'options-save-indicator-icon gf-spin' : 'options-save-indicator-icon';
   if (state === 'failed' || state === 'invalid') {
     return (
       <button type="button" className={cls} onClick={state === 'failed' ? onRetry : onReview}>
-        <StatusIcon className="options-save-indicator-icon" size={17} aria-hidden="true" />
+        <StatusIcon className={iconClass} size={17} aria-hidden="true" />
         <span>{label}</span>
       </button>
     );
   }
   return (
     <div className={cls} aria-hidden="true">
-      <StatusIcon className="options-save-indicator-icon" size={17} />
+      <StatusIcon className={iconClass} size={17} aria-hidden="true" />
       <span>{label}</span>
     </div>
   );
@@ -1339,13 +1362,19 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   useSiblingIsolation(isOpen, overlayRef);
   useModalFocusTrap(isOpen, paletteRef, onClose);
 
-  const q = query.trim().toLowerCase();
+  const foldSearch = (s: string): string =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+  const q = foldSearch(query.trim());
   const filtered = TAB_ORDER.filter(
     (tab) =>
       !q ||
-      t(tab.labelKey).toLowerCase().includes(q) ||
-      t(tab.hintKey).toLowerCase().includes(q) ||
-      tab.keywords.includes(q)
+      foldSearch(t(tab.labelKey)).includes(q) ||
+      foldSearch(t(tab.hintKey)).includes(q) ||
+      foldSearch(tab.keywords).includes(q)
   );
 
   useEffect(() => {
@@ -1397,6 +1426,12 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
               } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
                 setHighlightIdx((i) => Math.max(0, i - 1));
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                setHighlightIdx(0);
+              } else if (event.key === 'End') {
+                event.preventDefault();
+                setHighlightIdx(Math.max(0, filtered.length - 1));
               } else if (event.key === 'Enter') {
                 event.preventDefault();
                 const target = filtered[highlightIdx];

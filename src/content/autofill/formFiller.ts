@@ -905,11 +905,13 @@ export class AutoSubmitDetector {
   }
 
   private static highlight(button: HTMLElement): void {
-    const original = button.style.outline;
-    button.style.outline = '2px solid #4CAF50';
+    const originalOutline = button.style.outline;
+    const originalOffset = button.style.outlineOffset;
+    button.style.outline = '2px solid var(--gf-primary, #0066cc)';
     button.style.outlineOffset = '2px';
     setTimeout(() => {
-      button.style.outline = original;
+      button.style.outline = originalOutline;
+      button.style.outlineOffset = originalOffset;
     }, 3000);
   }
 }

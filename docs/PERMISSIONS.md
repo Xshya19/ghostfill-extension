@@ -1,6 +1,6 @@
 # Permission rationale
 
-This table describes the default full manifest. Source references are provided so a reviewer can independently inspect each use. The restricted temporary-email-only manifest is available only through the explicit `npm run build:public` commands.
+This table describes the full manifest built into every GhostFill package (`manifest.json` merged with `manifest.full-overrides.json`). Source references are provided so a reviewer can independently inspect each use.
 
 | Permission or access | Current purpose                                                                                                                                                                          | Scope and verification before narrowing                                                                                        |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -14,12 +14,12 @@ This table describes the default full manifest. Source references are provided s
 | `tabs`               | Routes OTPs to signup tabs, tracks activation tabs, and opens user-approved links in `src/background/pollingManager.ts` and `src/services/linkService.ts`.                               | Core cross-tab workflow; test two simultaneous signups and activation routing.                                                 |
 | `cookies`            | Sets provider cookies for the YOPmail integration in `src/services/emailServices/yopmailService.ts`.                                                                                     | Retained because a supported temporary-email provider calls it. Test that provider before removal or making it optional.       |
 | `identity`           | Runs Google/Gmail OAuth sign-in and token management through `src/services/gmailApiService.ts` and `src/services/gmailConnectionService.ts`.                                             | Restricted account access; keep the Gmail consent screen, OAuth client, sign-out path, and token revocation behavior reviewed. |
-| `scripting`          | Performs the user-initiated Gmail session/profile detection path in `src/services/gmailConnectionService.ts`.                                                                            | Keep gated by the full profile and review every injected function before broadening its use.                                   |
+| `scripting`          | Performs the user-initiated Gmail session/profile detection path in `src/services/gmailConnectionService.ts`.                                                                            | Keep Gmail OAuth controls reviewed and verify every injected function before broadening its use.                               |
 
-The default package requests `identity` and `scripting` because it is the full profile. The restricted package does **not** request them and is built explicitly with `npm run build:public` or `npm run build:public:zip`.
+Every build package requests `identity` and `scripting` so both Gmail and temporary email are always enabled together.
 
 ## Host and content-script access
 
-The default full manifest grants network access to the listed temporary-email providers plus Google, Microsoft, and Zoho hosts retained by the full provider integration. The restricted public profile removes the real-mail hosts.
+The merged full manifest grants network access to the listed temporary-email providers plus Google, Microsoft, and Zoho hosts retained by the provider integration.
 
 The content script still matches `http://*/*` and `https://*/*`, runs in all frames, and has curated exclusions for major banking, brokerage, password-manager, and Chrome Web Store domains. Broad matching is required by the current generic signup-form and OTP-field detection architecture. It is a material privacy limitation: an installed extension can run its content script on other eligible websites. Do not remove the exclusions without a documented replacement and a test pass.

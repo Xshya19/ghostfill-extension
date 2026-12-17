@@ -1,5 +1,9 @@
 # GhostFill
 
+<p align="left">
+  <img src="docs/assets/ghost-logo.gif" width="128" height="128" alt="GhostFill animated mascot holding a disposable email envelope and password lock" />
+</p>
+
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)
 ![Rust + Wasm](https://img.shields.io/badge/Core-Rust%20%2F%20Wasm%20SIMD128-DEA584?logo=rust&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -36,7 +40,7 @@ Recorded with an earlier interface. This copy is cropped and compressed, with ac
 | Verification codes           | Detect likely one-time codes, preserve leading zeros, and attempt to fill the matching signup form.                                                                                                                                                                                                                                                                                        |
 | Activation links             | Evaluate verification links via `activationLinkGuard` (Punycode, `@` authority, and open-redirect checks) and open approved destinations in a new tab.                                                                                                                                                                                                                                     |
 | Security & Anti-Spoofing     | Unified visual-concealment guard (`elementVisibility.ts`) blocks `clip-path`, `content-visibility: hidden`, `clip: rect(0)`, `filter: opacity(0)`, `inert`, `1×1` `.sr-only`, and `-9999px` traps; closed Shadow DOM + `e.isTrusted` overlay checks; Unicode/ASCII smuggling stripping; MV3 confused-deputy & cross-origin subframe guards; **NIST SP 800-63B Rev. 4** password screening. |
-| Optional Gmail               | In the full build, connect an authorized Gmail account for inbox access and site-specific dot/plus aliases.                                                                                                                                                                                                                                                                                |
+| Optional Gmail               | Connect an authorized Gmail account for inbox access and site-specific dot/plus aliases alongside temporary email in every build.                                                                                                                                                                                                                                                          |
 
 Code extraction is powered by **GhostNet v2**, an embedded neural document intelligence engine trained and evaluated on **26,911 real-world emails** (`21,970` train, `2,196` validation, `2,745` held-out test; `ghostNetWeights.ts`). It operates 100% locally and deterministically inside the extension without external AI API calls or cloud dependencies (`97.01%` intent accuracy, `99.89%` exact OTP accuracy, `100.00%` action & link accuracy, `0.000%` false auto-act rate across held-out evaluation, and `40/40` adversarial hard cases).
 
@@ -132,9 +136,9 @@ Domain availability and website acceptance can change. This preference does not 
 
 ## Update an existing install
 
-Open **GhostFill → Options → About → Updates** and click **Check for updates**. In the Gmail-enabled build, a newer stable release shows links to its built ZIP and matching checksum. A local build newer than the published version is not offered a downgrade.
+Open **GhostFill → Options → About → Updates** and click **Check for updates**. A newer stable release shows links to its built ZIP and matching checksum. A local build newer than the published version is not offered a downgrade.
 
-The automated GitHub Release workflow ships the **temporary-email-only `public` profile** (`npm run build:public:zip`) without Gmail OAuth credentials, whereas local maintainers building optional Gmail support use `npm run build:zip` (`full` profile). Always keep updates on the same build profile; see [Package options](#package-options).
+Every local build and GitHub Release ships the **full extension package** (`npm run build:zip`) including both temporary email and optional Gmail/Google alias support; see [Package options](#package-options).
 
 ### Windows: use the included updater
 
@@ -167,21 +171,21 @@ The Windows updater changes built installation files. Developers must update the
 
 ## Setup help
 
-| What you see                                           | What to do                                                                                                                                                                               |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chrome cannot load the manifest or a script is missing | Select the folder containing the built `manifest.json`, `popup.html`, and `background.js`. Build a source ZIP first.                                                                     |
-| GhostFill opens, but no floating button appears        | Refresh the signup page after installation or reload. Internal Chrome pages, the Chrome Web Store, and excluded sites do not allow the form tools.                                       |
-| A field is missed or detected incorrectly              | Use manual copy/paste for that field. Report the site and field label through the [issue tracker](https://github.com/Xshya19/ghostfill-extension/issues) with redacted logs.             |
-| The site rejects a temporary email address             | Try another provider or use a durable address. A work-email requirement may reject disposable domains.                                                                                   |
-| No verification email arrives                          | Open the active inbox, wait briefly, and request a fresh email on the site. Provider availability and site delivery can vary.                                                            |
-| A code is visible but the site is not filled           | Keep the matching signup tab open, check **Options → Automation**, then use the message's blue **Copy** button and paste the code.                                                       |
-| An activation link does not open automatically         | Check **Auto-open verification links** under **Options → Automation**. Review the destination and use **Open verification link** manually when appropriate.                              |
-| Updating appears to change nothing                     | Apply the package first, reload GhostFill, and refresh the signup tabs. Reload alone does not download files.                                                                            |
-| The updater reports a checksum or profile mismatch     | Download the ZIP and checksum from the same release and use the same build profile as your current installation.                                                                         |
-| Gmail sign-in is unavailable or fails                  | The full build needs a configured OAuth client and an account permitted by that client's consent setup. Temporary email remains available. See [Gmail setup](#gmail-and-google-aliases). |
-| `npm` is not recognized / command not found            | For a source build, install Node.js 24 LTS and reopen the terminal. On Windows use `npm.cmd`.                                                                                            |
-| PowerShell blocks `npm.ps1`                            | Use `npm.cmd` for the build commands; changing the system execution policy is unnecessary.                                                                                               |
-| npm reports `ENOENT` or missing `package.json`         | Open the terminal in the extracted source folder containing `package.json`.                                                                                                              |
+| What you see                                           | What to do                                                                                                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome cannot load the manifest or a script is missing | Select the folder containing the built `manifest.json`, `popup.html`, and `background.js`. Build a source ZIP first.                                                          |
+| GhostFill opens, but no floating button appears        | Refresh the signup page after installation or reload. Internal Chrome pages, the Chrome Web Store, and excluded sites do not allow the form tools.                            |
+| A field is missed or detected incorrectly              | Use manual copy/paste for that field. Report the site and field label through the [issue tracker](https://github.com/Xshya19/ghostfill-extension/issues) with redacted logs.  |
+| The site rejects a temporary email address             | Try another provider or use a durable address. A work-email requirement may reject disposable domains.                                                                        |
+| No verification email arrives                          | Open the active inbox, wait briefly, and request a fresh email on the site. Provider availability and site delivery can vary.                                                 |
+| A code is visible but the site is not filled           | Keep the matching signup tab open, check **Options → Automation**, then use the message's blue **Copy** button and paste the code.                                            |
+| An activation link does not open automatically         | Check **Auto-open verification links** under **Options → Automation**. Review the destination and use **Open verification link** manually when appropriate.                   |
+| Updating appears to change nothing                     | Apply the package first, reload GhostFill, and refresh the signup tabs. Reload alone does not download files.                                                                 |
+| The updater reports a checksum or profile mismatch     | Download the ZIP and checksum from the same release and use the same build profile as your current installation.                                                              |
+| Gmail sign-in is unavailable or fails                  | Connect an account permitted by the configured OAuth client's consent setup. Temporary email remains available without sign-in. See [Gmail setup](#gmail-and-google-aliases). |
+| `npm` is not recognized / command not found            | For a source build, install Node.js 24 LTS and reopen the terminal. On Windows use `npm.cmd`.                                                                                 |
+| PowerShell blocks `npm.ps1`                            | Use `npm.cmd` for the build commands; changing the system execution policy is unnecessary.                                                                                    |
+| npm reports `ENOENT` or missing `package.json`         | Open the terminal in the extracted source folder containing `package.json`.                                                                                                   |
 
 ## See console logs
 
@@ -203,7 +207,7 @@ Passwords, tokens, codes, and URL query/fragment values are masked by the logger
 
 ## Gmail and Google aliases
 
-Gmail is optional and available in the full build. You can use temporary email without setting it up.
+Gmail is optional and included alongside temporary email in every GhostFill build. You can use temporary email without setting it up.
 
 1. Open **Options → Email → Gmail (OAuth)**.
 2. Enter and save a valid OAuth client ID supplied by the maintainer or configured for your own Google project.
@@ -216,12 +220,15 @@ See [Build profiles](docs/BUILD_PROFILES.md) for the integration requirements.
 
 ## Package options
 
-| Profile                                   | Build command              | Included features                                                 |
-| ----------------------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| Full (optional local build with Gmail)    | `npm run build:zip`        | Temporary email and optional Gmail OAuth/inbox/alias integration. |
-| Temporary-email-only (GitHub Release ZIP) | `npm run build:public:zip` | Temporary email without Gmail OAuth permissions or controls.      |
+Every build command and GitHub Release builds the **full profile** with both temporary email and optional Gmail OAuth/inbox/alias support:
 
-Both commands create `dist`, a versioned ZIP, and its `.zip.sha256` checksum. Choose the profile before installing, and keep the same profile when updating.
+| Build target                     | Command             | Included features                                                  |
+| -------------------------------- | ------------------- | ------------------------------------------------------------------ |
+| Production unpacked (`dist/`)    | `npm run build`     | Full extension with temporary email and Gmail OAuth/inbox/aliases. |
+| Production release ZIP + SHA-256 | `npm run build:zip` | Builds `dist`, `ghostfill-extension-v<version>.zip`, and checksum. |
+| Development unpacked (`dist/`)   | `npm run build:dev` | Full unminified extension with source maps for local debugging.    |
+
+`npm run build:full` and legacy `build:public` / `build:public:zip` script names remain aliases for the same full build so no workflow or package script can strip Gmail support.
 
 ## Privacy and permissions
 
@@ -271,7 +278,7 @@ The built ZIP beside `package.json` can be installed without Node.js. For local 
 | Tests (103 files, 1,650 tests)      | `npm test`                                      |
 | Coverage report                     | `npm run test:coverage`                         |
 | Heuristic & Wasm neural benchmarks  | `npm run eval` / `npm run brain:eval -- --wasm` |
-| Production builds (`full`/`public`) | `npm run build` / `npm run build:public`        |
+| Production build & ZIP              | `npm run build` / `npm run build:zip`           |
 | Service worker smoke test           | `node scripts/sw-smoke.cjs`                     |
 | Bundle size limits (after building) | `npm run bundle:check`                          |
 | Package the current build           | `npm run zip`                                   |

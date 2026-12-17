@@ -1,3 +1,5 @@
+import { webcrypto } from 'node:crypto';
+
 import { vi } from 'vitest';
 
 // Mock chrome API with complete coverage
@@ -100,7 +102,6 @@ globalThis.chrome = chromeMock;
 
 // Mock crypto API for JSDOM
 try {
-  const { webcrypto } = require('node:crypto');
   if (!globalThis.crypto) {
     Object.defineProperty(globalThis, 'crypto', {
       value: webcrypto,

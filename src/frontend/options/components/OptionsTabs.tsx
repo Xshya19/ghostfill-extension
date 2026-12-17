@@ -341,7 +341,9 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onSettingChang
       <SettingsSection id="appearance" title={t('appearanceSection')} icon={<Palette size={18} />}>
         <div className="setting-item">
           <div className="setting-info">
-            <label id="dark-mode-label">{t('darkMode')}</label>
+            <label id="dark-mode-label" htmlFor="dark-mode">
+              {t('darkMode')}
+            </label>
             <p>{t('darkModeDescription')}</p>
           </div>
           <CustomSelect
@@ -365,10 +367,13 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onSettingChang
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="show-floating-button-label">{t('floatingButton')}</label>
+            <label id="show-floating-button-label" htmlFor="show-floating-button">
+              {t('floatingButton')}
+            </label>
             <p>{t('floatingButtonDescription')}</p>
           </div>
           <ToggleSwitch
+            id="show-floating-button"
             checked={settings.showFloatingButton}
             onChange={(checked) => onSettingChange('showFloatingButton', checked)}
             ariaLabel={t('floatingButtonAriaLabel')}
@@ -393,10 +398,13 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onSettingChang
       >
         <div className="setting-item">
           <div className="setting-info">
-            <label id="notifications-label">{t('desktopNotifications')}</label>
+            <label id="notifications-label" htmlFor="notifications-toggle">
+              {t('desktopNotifications')}
+            </label>
             <p>{t('desktopNotificationsDescription')}</p>
           </div>
           <ToggleSwitch
+            id="notifications-toggle"
             checked={settings.notifications}
             onChange={(checked) => onSettingChange('notifications', checked)}
             ariaLabel={t('desktopNotificationsAriaLabel')}
@@ -476,8 +484,17 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
             type="number"
             min="8"
             max="128"
-            value={settings.passwordDefaults.length}
-            onChange={(e) => onPasswordDefaultChange('length', Number(e.target.value))}
+            value={
+              Number.isFinite(settings.passwordDefaults.length)
+                ? settings.passwordDefaults.length
+                : ''
+            }
+            onChange={(e) =>
+              onPasswordDefaultChange(
+                'length',
+                e.target.value.trim() === '' ? Number.NaN : Number(e.target.value)
+              )
+            }
             onBlur={() => onFieldBlur('passwordDefaults.length')}
             aria-invalid={fieldHasError('passwordDefaults.length')}
             aria-describedby={
@@ -498,10 +515,13 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="uppercase-label">{t('uppercaseLetters')}</label>
+            <label id="uppercase-label" htmlFor="password-uppercase">
+              {t('uppercaseLetters')}
+            </label>
             <p>{t('uppercaseLettersDescription')}</p>
           </div>
           <ToggleSwitch
+            id="password-uppercase"
             checked={settings.passwordDefaults.uppercase}
             onChange={(checked) => onPasswordDefaultChange('uppercase', checked)}
             ariaLabel={t('uppercaseLettersAriaLabel')}
@@ -511,10 +531,13 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="lowercase-label">{t('lowercaseLetters')}</label>
+            <label id="lowercase-label" htmlFor="password-lowercase">
+              {t('lowercaseLetters')}
+            </label>
             <p>{t('lowercaseLettersDescription')}</p>
           </div>
           <ToggleSwitch
+            id="password-lowercase"
             checked={settings.passwordDefaults.lowercase}
             onChange={(checked) => onPasswordDefaultChange('lowercase', checked)}
             ariaLabel={t('lowercaseLettersAriaLabel')}
@@ -524,10 +547,13 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="numbers-label">{t('numbers')}</label>
+            <label id="numbers-label" htmlFor="password-numbers">
+              {t('numbers')}
+            </label>
             <p>{t('numbersDescription')}</p>
           </div>
           <ToggleSwitch
+            id="password-numbers"
             checked={settings.passwordDefaults.numbers}
             onChange={(checked) => onPasswordDefaultChange('numbers', checked)}
             ariaLabel={t('numbersAriaLabel')}
@@ -537,10 +563,13 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="symbols-label">{t('symbols')}</label>
+            <label id="symbols-label" htmlFor="password-symbols">
+              {t('symbols')}
+            </label>
             <p>{t('symbolsDescription')}</p>
           </div>
           <ToggleSwitch
+            id="password-symbols"
             checked={settings.passwordDefaults.symbols}
             onChange={(checked) => onPasswordDefaultChange('symbols', checked)}
             ariaLabel={t('symbolsAriaLabel')}
@@ -550,10 +579,13 @@ export const PasswordTab: React.FC<PasswordTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="exclude-ambiguous-label">{t('excludeAmbiguous')}</label>
+            <label id="exclude-ambiguous-label" htmlFor="password-exclude-ambiguous">
+              {t('excludeAmbiguous')}
+            </label>
             <p>{t('excludeAmbiguousDescription')}</p>
           </div>
           <ToggleSwitch
+            id="password-exclude-ambiguous"
             checked={settings.passwordDefaults.excludeAmbiguous}
             onChange={(checked) => onPasswordDefaultChange('excludeAmbiguous', checked)}
             ariaLabel={t('excludeAmbiguousAriaLabel')}
@@ -581,6 +613,7 @@ interface EmailTabProps {
   onSettingChange: (key: keyof UserSettings, value: UserSettings[keyof UserSettings]) => void;
   sessionSecrets: { customDomainKey: string };
   onSessionSecretChange: (key: 'customDomainKey', value: string) => void;
+  customDomainKeyError?: string | undefined;
   fieldHasError: (field: string) => boolean;
   getFieldError: (field: string) => string | undefined;
   onFieldBlur: (field: string) => void;
@@ -591,11 +624,13 @@ export const EmailTab: React.FC<EmailTabProps> = ({
   onSettingChange,
   sessionSecrets,
   onSessionSecretChange,
+  customDomainKeyError,
   fieldHasError,
   getFieldError,
   onFieldBlur,
 }) => {
   const [gmailClientId, setGmailClientId] = useState('');
+  const [savedGmailClientId, setSavedGmailClientId] = useState('');
   const [endpointAccess, setEndpointAccess] = useState<{
     endpoint: string;
     message: string;
@@ -619,6 +654,7 @@ export const EmailTab: React.FC<EmailTabProps> = ({
   const [gmailClientIdSaveStatus, setGmailClientIdSaveStatus] = useState<
     'idle' | 'saving' | 'saved'
   >('idle');
+  const gmailSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -627,13 +663,18 @@ export const EmailTab: React.FC<EmailTabProps> = ({
       .get('gmailClientId')
       .then((value) => {
         if (!cancelled) {
-          setGmailClientId(typeof value === 'string' ? value : '');
+          const loaded = typeof value === 'string' ? value : '';
+          setGmailClientId(loaded);
+          setSavedGmailClientId(loaded);
         }
       })
       .catch(() => undefined);
 
     return () => {
       cancelled = true;
+      if (gmailSaveTimerRef.current !== null) {
+        window.clearTimeout(gmailSaveTimerRef.current);
+      }
     };
   }, []);
 
@@ -650,8 +691,15 @@ export const EmailTab: React.FC<EmailTabProps> = ({
     try {
       await storageService.set('gmailClientId', nextClientId);
       setGmailClientId(nextClientId);
+      setSavedGmailClientId(nextClientId);
       setGmailClientIdSaveStatus('saved');
-      window.setTimeout(() => setGmailClientIdSaveStatus('idle'), SAVE_FEEDBACK_MS);
+      if (gmailSaveTimerRef.current !== null) {
+        window.clearTimeout(gmailSaveTimerRef.current);
+      }
+      gmailSaveTimerRef.current = window.setTimeout(
+        () => setGmailClientIdSaveStatus('idle'),
+        SAVE_FEEDBACK_MS
+      );
     } catch {
       setGmailClientIdSaveStatus('idle');
       setGmailClientIdError(t('gmailClientIdSaveFailed'));
@@ -721,6 +769,7 @@ export const EmailTab: React.FC<EmailTabProps> = ({
               <input
                 id="custom-domain"
                 type="text"
+                spellCheck={false}
                 placeholder={t('customEmailDomainPlaceholder')}
                 value={settings.customDomain || ''}
                 onChange={(e) => onSettingChange('customDomain', e.target.value)}
@@ -742,6 +791,7 @@ export const EmailTab: React.FC<EmailTabProps> = ({
               <input
                 id="custom-domain-url"
                 type="url"
+                spellCheck={false}
                 placeholder="https://my-worker.workers.dev/api"
                 value={settings.customDomainUrl || ''}
                 onChange={(e) => onSettingChange('customDomainUrl', e.target.value)}
@@ -778,17 +828,29 @@ export const EmailTab: React.FC<EmailTabProps> = ({
               <div className="setting-info w-full">
                 <label htmlFor="custom-domain-key">
                   {t('apiKeyLabel')}
-                  <span className="security-note">{t('apiKeySecurityNote')}</span>
+                  <span id="custom-domain-key-note" className="security-note">
+                    {t('apiKeySecurityNote')}
+                  </span>
                 </label>
               </div>
               <input
                 id="custom-domain-key"
                 type="password"
+                spellCheck={false}
                 placeholder={t('secretTokenPlaceholder')}
                 value={sessionSecrets.customDomainKey}
                 onChange={(e) => onSessionSecretChange('customDomainKey', e.target.value)}
+                aria-invalid={Boolean(customDomainKeyError)}
+                aria-describedby={
+                  customDomainKeyError ? 'custom-domain-key-error' : 'custom-domain-key-note'
+                }
                 autoComplete="off"
               />
+              {customDomainKeyError && (
+                <span id="custom-domain-key-error" className="field-error" role="alert">
+                  {customDomainKeyError}
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -805,10 +867,13 @@ export const EmailTab: React.FC<EmailTabProps> = ({
               <label htmlFor="gmail-client-id" className="fs-15-fw-600">
                 {t('oauthClientId')}
                 <span
-                  className={`client-id-status-badge ${gmailClientId ? 'client-id-status-badge--configured' : 'client-id-status-badge--none'}`}
+                  className={`client-id-status-badge ${savedGmailClientId ? 'client-id-status-badge--configured' : 'client-id-status-badge--none'}`}
                 >
-                  {gmailClientId ? t('clientIdConfigured') : t('clientIdNotConfigured')}
+                  {savedGmailClientId ? t('clientIdConfigured') : t('clientIdNotConfigured')}
                 </span>
+                {gmailClientId.trim() !== savedGmailClientId && (
+                  <span className="client-id-status-badge">{t('gmailClientIdUnsaved')}</span>
+                )}
               </label>
               <p>{t('gmailClientIdHint')}</p>
             </div>
@@ -857,16 +922,25 @@ export const EmailTab: React.FC<EmailTabProps> = ({
                 type="button"
                 size="sm"
                 onClick={() => {
+                  const prevDraft = gmailClientId;
                   setGmailClientId('');
                   setGmailClientIdError(null);
                   setGmailClientIdSaveStatus('saving');
                   void storageService
                     .set('gmailClientId', '')
                     .then(() => {
+                      setSavedGmailClientId('');
                       setGmailClientIdSaveStatus('saved');
-                      window.setTimeout(() => setGmailClientIdSaveStatus('idle'), SAVE_FEEDBACK_MS);
+                      if (gmailSaveTimerRef.current !== null) {
+                        window.clearTimeout(gmailSaveTimerRef.current);
+                      }
+                      gmailSaveTimerRef.current = window.setTimeout(
+                        () => setGmailClientIdSaveStatus('idle'),
+                        SAVE_FEEDBACK_MS
+                      );
                     })
                     .catch(() => {
+                      setGmailClientId(prevDraft);
                       setGmailClientIdSaveStatus('idle');
                       setGmailClientIdError(t('gmailClientIdClearFailed'));
                     });
@@ -912,8 +986,15 @@ export const EmailTab: React.FC<EmailTabProps> = ({
             type="number"
             min="3"
             max="60"
-            value={settings.checkIntervalSeconds}
-            onChange={(e) => onSettingChange('checkIntervalSeconds', Number(e.target.value))}
+            value={
+              Number.isFinite(settings.checkIntervalSeconds) ? settings.checkIntervalSeconds : ''
+            }
+            onChange={(e) =>
+              onSettingChange(
+                'checkIntervalSeconds',
+                e.target.value.trim() === '' ? Number.NaN : Number(e.target.value)
+              )
+            }
             onBlur={() => onFieldBlur('checkIntervalSeconds')}
             aria-invalid={fieldHasError('checkIntervalSeconds')}
             aria-describedby={
@@ -1007,10 +1088,13 @@ export const AutomationTab: React.FC<AutomationTabProps> = ({ settings, onSettin
       <SettingsSection id="auto-fill" title={t('autofillSection')} icon={<Zap size={18} />}>
         <div className="setting-item">
           <div className="setting-info">
-            <label id="auto-fill-otp-label">{t('autofillOTP')}</label>
+            <label id="auto-fill-otp-label" htmlFor="auto-fill-otp">
+              {t('autofillOTP')}
+            </label>
             <p>{t('autofillOTPDescription')}</p>
           </div>
           <ToggleSwitch
+            id="auto-fill-otp"
             checked={settings.autoFillOTP}
             onChange={(checked) => onSettingChange('autoFillOTP', checked)}
             ariaLabel={t('autofillOTPAriaLabel')}
@@ -1025,33 +1109,30 @@ export const AutomationTab: React.FC<AutomationTabProps> = ({ settings, onSettin
             </label>
             <p id="auto-confirm-links-description">{t('autoOpenVerificationLinksDescription')}</p>
             <span id="auto-confirm-links-risk-note" className="security-note">
-              Security note: Automatically opens detected email links in a background tab without an
-              extra click. Turn off to review link destinations first.
+              {t('autoConfirmLinksRiskNote')}
             </span>
           </div>
-          <button
+          <ToggleSwitch
             id="auto-confirm-links"
-            className={`toggle ${settings.autoConfirmLinks ? 'toggle--active' : ''}`}
-            onClick={() => onSettingChange('autoConfirmLinks', !settings.autoConfirmLinks)}
-            role="switch"
-            aria-checked={settings.autoConfirmLinks}
-            aria-label={t('autoOpenVerificationLinksAriaLabel')}
-            aria-labelledby="auto-confirm-links-label"
-            aria-describedby="auto-confirm-links-description auto-confirm-links-risk-note"
-            type="button"
-          >
-            <span className="toggle-slider" aria-hidden="true" />
-          </button>
+            checked={settings.autoConfirmLinks}
+            onChange={(checked) => onSettingChange('autoConfirmLinks', checked)}
+            ariaLabel={t('autoOpenVerificationLinksAriaLabel')}
+            ariaLabelledBy="auto-confirm-links-label"
+            ariaDescribedBy="auto-confirm-links-description auto-confirm-links-risk-note"
+          />
         </div>
       </SettingsSection>
 
       <SettingsSection id="shortcuts" title={t('shortcutsSection')} icon={<Keyboard size={18} />}>
         <div className="setting-item">
           <div className="setting-info">
-            <label id="keyboard-shortcuts-label">{t('enableShortcuts')}</label>
+            <label id="keyboard-shortcuts-label" htmlFor="keyboard-shortcuts">
+              {t('enableShortcuts')}
+            </label>
             <p>{t('enableShortcutsDescription')}</p>
           </div>
           <ToggleSwitch
+            id="keyboard-shortcuts"
             checked={settings.keyboardShortcuts}
             onChange={(checked) => onSettingChange('keyboardShortcuts', checked)}
             ariaLabel={t('enableShortcutsAriaLabel')}
@@ -1139,10 +1220,13 @@ export const PrivacyTab: React.FC<PrivacyTabProps> = ({
       <SettingsSection id="history" title={t('historyDataSection')} icon={<Lock size={18} />}>
         <div className="setting-item">
           <div className="setting-info">
-            <label id="save-history-label">{t('saveHistory')}</label>
+            <label id="save-history-label" htmlFor="save-history">
+              {t('saveHistory')}
+            </label>
             <p>{t('saveHistoryDescription')}</p>
           </div>
           <ToggleSwitch
+            id="save-history"
             checked={settings.saveHistory}
             onChange={(checked) => onSettingChange('saveHistory', checked)}
             ariaLabel={t('saveHistoryAriaLabel')}
@@ -1160,8 +1244,15 @@ export const PrivacyTab: React.FC<PrivacyTabProps> = ({
             type="number"
             min="1"
             max="365"
-            value={settings.historyRetentionDays}
-            onChange={(e) => onSettingChange('historyRetentionDays', Number(e.target.value))}
+            value={
+              Number.isFinite(settings.historyRetentionDays) ? settings.historyRetentionDays : ''
+            }
+            onChange={(e) =>
+              onSettingChange(
+                'historyRetentionDays',
+                e.target.value.trim() === '' ? Number.NaN : Number(e.target.value)
+              )
+            }
             onBlur={() => onFieldBlur('historyRetentionDays')}
             aria-invalid={fieldHasError('historyRetentionDays')}
             aria-describedby={
@@ -1182,10 +1273,13 @@ export const PrivacyTab: React.FC<PrivacyTabProps> = ({
 
         <div className="setting-item">
           <div className="setting-info">
-            <label id="clear-on-close-label">{t('clearOnClose')}</label>
+            <label id="clear-on-close-label" htmlFor="clear-on-close">
+              {t('clearOnClose')}
+            </label>
             <p>{t('clearOnCloseDescription')}</p>
           </div>
           <ToggleSwitch
+            id="clear-on-close"
             checked={settings.clearOnClose}
             onChange={(checked) => onSettingChange('clearOnClose', checked)}
             ariaLabel={t('clearOnCloseAriaLabel')}
@@ -1637,7 +1731,18 @@ export const AboutTab: React.FC<AboutTabProps> = ({ onFlushSave }) => {
       >
         {storageUsage ? (
           <div className="storage-monitor">
-            <div className="storage-bar-wrapper">
+            <div
+              className="storage-bar-wrapper"
+              role="progressbar"
+              aria-valuenow={Math.round(usagePercent)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t('storageUsageSection')}
+              aria-valuetext={t('storageUsedOfQuota', [
+                formatBytes(storageUsage.used),
+                formatBytes(storageUsage.quota),
+              ])}
+            >
               <div
                 className={`storage-bar-fill${
                   usagePercent >= 90
@@ -1647,15 +1752,6 @@ export const AboutTab: React.FC<AboutTabProps> = ({ onFlushSave }) => {
                       : ''
                 }`}
                 style={{ '--storage-progress-scale': usagePercent / 100 }}
-                role="progressbar"
-                aria-valuenow={Math.round(usagePercent)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={t('storageUsageSection')}
-                aria-valuetext={t('storageUsedOfQuota', [
-                  formatBytes(storageUsage.used),
-                  formatBytes(storageUsage.quota),
-                ])}
               />
             </div>
             <div className="storage-stats">

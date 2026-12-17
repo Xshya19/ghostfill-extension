@@ -13,6 +13,7 @@ import {
 } from '../../../services/gmailConnectionService';
 import { storageService } from '../../../services/storageService';
 import {
+  Email,
   EmailAccount,
   type ExtractOTPResponse,
   type ReadEmailResponse,
@@ -22,7 +23,8 @@ import {
 import { TIMING, copyToClipboard, openSafeUrl, isWebUrl } from '../../../utils/core';
 import { safeSendMessage } from '../../../utils/messaging';
 import { t } from '../../i18n';
-import { useStorageSubscription } from '../hooks';
+import { type ToastTone } from '../../ui';
+import { useOTPExtractor, useStorageSubscription } from '../hooks';
 import { useAppStore } from '../store';
 import { GmailLogo } from './ProviderLogos';
 import {
@@ -63,12 +65,16 @@ const HUB_INBOX_PREVIEW_LIMIT = 1;
 // The fixed-height Hub shows one complete recent message. Fetch only a few
 // Gmail messages on popup open; the full history remains in the inbox view.
 const HUB_GMAIL_FETCH_LIMIT = 5;
+const EMPTY_INBOX: Email[] = [];
 
 interface Props {
-  readonly onNavigate: (tab: 'email' | 'password' | 'otp' | 'aliases') => void;
+  readonly onNavigate: (
+    tab: 'email' | 'password' | 'otp' | 'aliases',
+    options?: { aliasTab?: 'generator' | 'inbox' | 'history' }
+  ) => void;
   readonly emailAccount: EmailAccount | null;
   readonly onGenerate: () => void;
-  readonly onToast: (msg: string) => void;
+  readonly onToast: (msg: string, tone?: ToastTone) => void;
 }
 
 const formatGmailSignInFailure = (res: GmailSignInResult | undefined): string => {
@@ -107,29 +113,32 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
   const [emailCopied, setEmailCopied] = useState(false);
   const [passwordCopied, setPasswordCopied] = useState(false);
   const [password, setPassword] = useState<string>('');
-  // Reuse the identity's cached password across popup remounts. New passwords
-  // generated below are synced to this same value by the background handler.
+  // Reuse the identity's cached password across popup remounts and store updates.
+  const currentIdentity = useStorageSubscription('currentIdentity', null);
   const [passwordDefaults, setPasswordDefaults] = useState<PasswordOptions | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      storageService.getSettings().catch(() => null),
-      storageService.get('currentIdentity').catch(() => null),
-    ]).then(([settings, identity]) => {
-      if (cancelled) {
-        return;
-      }
-      if (settings?.passwordDefaults) {
-        setPasswordDefaults({ ...settings.passwordDefaults });
-      }
-      if (identity?.cachedPassword) {
-        setPassword(identity.cachedPassword);
-      }
-    });
+    void storageService
+      .getSettings()
+      .then((settings) => {
+        if (!cancelled && settings?.passwordDefaults) {
+          setPasswordDefaults({ ...settings.passwordDefaults });
+        }
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const nextCached = currentIdentity?.cachedPassword ?? emailAccount?.password ?? '';
+    if (nextCached) {
+      setPassword((prev) => (prev === nextCached ? prev : nextCached));
+    } else if (currentIdentity !== null) {
+      setPassword('');
+    }
+  }, [currentIdentity, emailAccount?.password]);
   const [showPassword, setShowPassword] = useState(false);
   const [isGeneratingPassword, setIsGeneratingPassword] = useState(false);
   const [emailCooldown, setEmailCooldown] = useState(false);
@@ -241,7 +250,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
       : emailAccount?.fullEmail || '';
 
   // Switch to Push-State UI instead of polling
-  const rawInbox = useStorageSubscription('inbox', []);
+  const rawInbox = useStorageSubscription('inbox', EMPTY_INBOX);
 
   const inboxEmails = React.useMemo(() => {
     if (preferredEmailType !== 'disposable') {
@@ -252,12 +261,12 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
         subject: msg.subject,
         date: msg.date,
         body: msg.body || msg.snippet || '',
-        htmlBody: msg.body || msg.snippet || '',
+        htmlBody: msg.htmlBody || msg.body || msg.snippet || '',
         attachments: [],
         read: !msg.isUnread,
       }));
     }
-    return Array.isArray(rawInbox) ? rawInbox : [];
+    return Array.isArray(rawInbox) ? rawInbox : EMPTY_INBOX;
   }, [preferredEmailType, gmailInbox, rawInbox]);
 
   const fetchProviderInbox = useCallback(async () => {
@@ -336,7 +345,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
         setPassword(response.result.password);
       }
     } catch {
-      onToast(t('failedToGeneratePassword'));
+      onToast(t('failedToGeneratePassword'), 'danger');
     } finally {
       setIsGeneratingPassword(false);
     }
@@ -364,14 +373,14 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
   // Handlers
   const copyEmail = useCallback(async () => {
     if (!activeEmailAddress) {
-      onToast(t('noEmailGenerateFirst'));
+      onToast(t('noEmailGenerateFirst'), 'warning');
       return;
     }
 
     try {
       const copied = await copyToClipboard(activeEmailAddress);
       if (!copied) {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
         return;
       }
       setEmailCopied(true);
@@ -379,9 +388,12 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
         preferredEmailType === 'disposable' &&
         typeof emailAccount?.expiresAt === 'number' &&
         Date.now() >= emailAccount.expiresAt;
-      onToast(isExpired ? t('expiredAddressCopied') : t('emailCopied'));
+      onToast(
+        isExpired ? t('expiredAddressCopied') : t('emailCopied'),
+        isExpired ? 'warning' : 'success'
+      );
     } catch {
-      onToast(t('copyFailed'));
+      onToast(t('copyFailed'), 'danger');
       return;
     }
 
@@ -393,7 +405,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
 
   const copyPassword = useCallback(async () => {
     if (!password) {
-      onToast(t('generatingPassword'));
+      onToast(t('generatingPassword'), 'info');
       void generatePassword();
       return;
     }
@@ -401,13 +413,13 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
     try {
       const copied = await copyToClipboard(password);
       if (!copied) {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
         return;
       }
       setPasswordCopied(true);
-      onToast(t('passwordCopied'));
+      onToast(t('passwordCopied'), 'success');
     } catch {
-      onToast(t('copyFailed'));
+      onToast(t('copyFailed'), 'danger');
       return;
     }
 
@@ -418,19 +430,19 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
       () => setPasswordCopied(false),
       TIMING.COPY_CONFIRMATION_MS
     );
-  }, [onToast, password]);
+  }, [generatePassword, onToast, password]);
 
   const copyOTP = useCallback(
     async (code: string) => {
       try {
         const copied = await copyToClipboard(code);
         if (!copied) {
-          onToast(t('copyFailed'));
+          onToast(t('copyFailed'), 'danger');
           return;
         }
-        onToast(t('codeCopied'));
+        onToast(t('codeCopied'), 'success');
       } catch {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
       }
     },
     [onToast]
@@ -453,7 +465,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
               () => setEmailCooldown(false),
               RATE_LIMIT_MS.GENERATE_EMAIL - (now - lastTime)
             );
-            onToast(t('pleaseWaitGenerateEmail'));
+            onToast(t('pleaseWaitGenerateEmail'), 'warning');
             return;
           }
           await chrome.storage.local.set({ lastGenerateEmailTime: now.toString() });
@@ -461,18 +473,21 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
 
         onGenerate();
       } catch {
-        onToast(t('failedGenerateEmail'));
+        onToast(t('failedGenerateEmail'), 'danger');
       }
     })();
   }, [onGenerate, onToast]);
 
   const handleGenerateEmail = useCallback(() => {
-    if (emailAccount?.fullEmail) {
+    const isDisposableExpired =
+      typeof emailAccount?.expiresAt === 'number' && Date.now() >= emailAccount.expiresAt;
+    const isDisposableInboxEmpty = !Array.isArray(rawInbox) || rawInbox.length === 0;
+    if (emailAccount?.fullEmail && !isDisposableExpired && !isDisposableInboxEmpty) {
       setShowConfirmEmail(true);
       return;
     }
     executeGenerateEmail();
-  }, [emailAccount?.fullEmail, executeGenerateEmail]);
+  }, [emailAccount?.expiresAt, emailAccount?.fullEmail, executeGenerateEmail, rawInbox]);
 
   const handleGeneratePassword = useCallback(() => {
     void generatePassword();
@@ -489,10 +504,10 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
     (event: React.MouseEvent, url: string) => {
       event.stopPropagation();
       if (!isWebUrl(url)) {
-        onToast(t('noWebLink'));
+        onToast(t('noWebLink'), 'warning');
         return;
       }
-      onToast(t('openingActivationLinkEllipsis'));
+      onToast(t('openingActivationLinkEllipsis'), 'info');
       openSafeUrl(url);
     },
     [onToast]
@@ -689,7 +704,26 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
     () => inboxEmails.slice(0, HUB_INBOX_PREVIEW_LIMIT),
     [inboxEmails]
   );
-  const displayedEmails: DisplayedEmail[] = previewEmails;
+  const { otps: extractedOtps, links: extractedLinks } = useOTPExtractor(previewEmails);
+
+  const displayedEmails: DisplayedEmail[] = React.useMemo(
+    () =>
+      previewEmails.map((emailItem) => ({
+        ...emailItem,
+        otpCode:
+          extractedOtps[String(emailItem.id)] ??
+          ('otpExtracted' in emailItem ? emailItem.otpExtracted : undefined) ??
+          null,
+        activationLink: extractedLinks[String(emailItem.id)] ?? null,
+      })),
+    [previewEmails, extractedOtps, extractedLinks]
+  );
+
+  useEffect(() => {
+    if (preferredEmailType === 'gmail' && gmailConnected && !gmailIsManual) {
+      void fetchProviderInbox();
+    }
+  }, [preferredEmailType, gmailConnected, gmailIsManual, fetchProviderInbox]);
 
   const handleGmailSignIn = useCallback(async () => {
     setGmailSigningIn(true);
@@ -704,12 +738,12 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
         setGmailIsManual(false);
         setPreferredEmailType('gmail');
         await persistGmailConnection(res.profile, false);
-        onToast(t('connectedWithEmail', [res.profile.email]));
+        onToast(t('connectedWithEmail', [res.profile.email]), 'success');
       } else {
-        onToast(formatGmailSignInFailure(res));
+        onToast(formatGmailSignInFailure(res), 'danger');
       }
     } catch (e) {
-      onToast(e instanceof Error ? e.message : t('signInFailed'));
+      onToast(e instanceof Error ? e.message : t('signInFailed'), 'danger');
     } finally {
       setGmailSigningIn(false);
     }
@@ -720,6 +754,49 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
     setGmailBase,
     setGmailIsManual,
     setPreferredEmailType,
+  ]);
+
+  const signOutGmail = useCallback(async () => {
+    try {
+      gmailInboxRequestSeqRef.current += 1;
+      handleCloseViewer();
+      if (
+        typeof chrome !== 'undefined' &&
+        typeof chrome.identity?.clearAllCachedAuthTokens === 'function'
+      ) {
+        await new Promise<void>((resolve) => {
+          try {
+            chrome.identity.clearAllCachedAuthTokens(() => resolve());
+          } catch {
+            resolve();
+          }
+        });
+      }
+      await clearGmailConnection(gmailIsManual);
+      await storageService.remove('gmailInbox').catch(() => undefined);
+      setGmailConnected(false);
+      setGmailProfile(null);
+      setGmailBase(null);
+      setGmailIsManual(false);
+      setGmailInbox([]);
+      setGmailInboxError(null);
+      setGmailInboxLoading(false);
+      setActiveGmailAlias('');
+      onToast(t('gmailDisconnected'), 'info');
+    } catch {
+      onToast(t('failedDisconnectGmail'), 'danger');
+    }
+  }, [
+    gmailIsManual,
+    handleCloseViewer,
+    onToast,
+    setGmailBase,
+    setGmailConnected,
+    setGmailInbox,
+    setGmailInboxError,
+    setGmailInboxLoading,
+    setGmailIsManual,
+    setGmailProfile,
   ]);
 
   // ── Tab-switch: popup tab IS the fill source of truth ──
@@ -735,13 +812,13 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
       const disposableEmail = emailAccount || (await storageService.get('disposableEmail'));
       if (isTemporaryMailAccount(disposableEmail)) {
         await storageService.setImmediate('currentEmail', disposableEmail);
-        onToast(t('tempMailActive', [disposableEmail.fullEmail]));
+        onToast(t('tempMailActive', [disposableEmail.fullEmail]), 'info');
       } else {
         await storageService.remove('currentEmail');
-        onToast(t('tempMailTabActive'));
+        onToast(t('tempMailTabActive'), 'info');
       }
     })();
-  }, [setPreferredEmailType, emailAccount, onToast]);
+  }, [setPreferredEmailType, emailAccount, onToast, setGmailInboxError, setGmailInboxLoading]);
 
   const handleSwitchToRealProvider = useCallback(() => {
     // Gmail is the only real-mail provider. Legacy stored zoho/microsoft
@@ -751,12 +828,39 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
       await storageService.setImmediate('preferredEmailType', 'gmail');
       setPreferredEmailType('gmail');
       if (activeEmailAddress) {
-        onToast(t('gmailActive', [activeEmailAddress]));
+        onToast(t('gmailActive', [activeEmailAddress]), 'info');
       } else {
-        onToast(t('gmailActiveConnect'));
+        onToast(t('gmailActiveConnect'), 'info');
       }
     })();
   }, [setPreferredEmailType, activeEmailAddress, onToast]);
+
+  const handleProviderTabKeyDown = useCallback(
+    (current: 'disposable' | 'gmail', event: React.KeyboardEvent<HTMLButtonElement>) => {
+      let target: 'disposable' | 'gmail' | null = null;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        target = current === 'disposable' ? 'gmail' : 'disposable';
+      } else if (event.key === 'Home') {
+        target = 'disposable';
+      } else if (event.key === 'End') {
+        target = 'gmail';
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+      const targetId = target === 'disposable' ? 'hub-tab-disposable' : 'hub-tab-gmail';
+      document.getElementById(targetId)?.focus();
+      if (target !== current) {
+        if (target === 'disposable') {
+          handleSwitchToDisposable();
+        } else {
+          handleSwitchToRealProvider();
+        }
+      }
+    },
+    [handleSwitchToDisposable, handleSwitchToRealProvider]
+  );
 
   // Legacy Zoho/Outlook stored preference maps onto the Gmail flow.
   const isRealNotConnected = preferredEmailType !== 'disposable' && !gmailConnected;
@@ -798,14 +902,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
             tabIndex={preferredEmailType === 'disposable' ? 0 : -1}
             className={`hub-email-selector-btn ${preferredEmailType === 'disposable' ? 'hub-email-selector-btn--active' : ''}`}
             onClick={handleSwitchToDisposable}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-                event.preventDefault();
-                const next = document.getElementById('hub-tab-gmail');
-                next?.focus();
-                next?.click();
-              }
-            }}
+            onKeyDown={(event) => handleProviderTabKeyDown('disposable', event)}
           >
             <span className="hub-email-selector-label">
               <Mail size={13} strokeWidth={2.5} aria-hidden="true" />
@@ -821,19 +918,10 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
             tabIndex={preferredEmailType !== 'disposable' ? 0 : -1}
             className={`hub-email-selector-btn ${preferredEmailType !== 'disposable' ? 'hub-email-selector-btn--active' : ''}`}
             onClick={handleSwitchToRealProvider}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-                event.preventDefault();
-                const next = document.getElementById('hub-tab-disposable');
-                next?.focus();
-                next?.click();
-              }
-            }}
+            onKeyDown={(event) => handleProviderTabKeyDown('gmail', event)}
           >
             <span className="hub-email-selector-label">
-              <span aria-hidden="true">
-                <GmailLogo size={14} />
-              </span>
+              <GmailLogo size={14} aria-hidden="true" />
               <span>{t('gmailTab')}</span>
             </span>
           </button>
@@ -870,21 +958,7 @@ const Hub: React.FC<Props> = ({ onNavigate, emailAccount, onGenerate, onToast })
             onCopyEmail={copyEmail}
             onGenerateEmail={handleGenerateEmail}
             onGmailSignIn={handleGmailSignIn}
-            onSignOut={async () => {
-              try {
-                if (typeof chrome !== 'undefined' && chrome.identity) {
-                  chrome.identity.clearAllCachedAuthTokens(() => {});
-                }
-                await clearGmailConnection(gmailIsManual);
-                setGmailConnected(false);
-                setGmailProfile(null);
-                setGmailBase(null);
-                setGmailIsManual(false);
-                onToast(t('gmailDisconnected'));
-              } catch {
-                onToast(t('failedDisconnectGmail'));
-              }
-            }}
+            onSignOut={() => void signOutGmail()}
             gmailProfile={gmailProfile}
           />
           {!isRealNotConnected && (

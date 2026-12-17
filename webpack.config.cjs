@@ -45,10 +45,8 @@ class CssMinifyPlugin {
 
 module.exports = (env = {}, argv = {}) => {
   const isDev = argv.mode !== 'production';
-  // Full is the supported default distribution. The restricted profile must
-  // be requested explicitly so a plain webpack invocation cannot silently
-  // omit Gmail/Google alias functionality.
-  const buildProfile = env.profile === 'public' ? 'public' : 'full';
+  // Always build the full distribution including both temporary-email and Gmail/Google alias support.
+  const buildProfile = 'full';
   const trustedTypesFallback = './src/utils/sanitization.core.ts';
   const publicManifest = JSON.parse(
     fs.readFileSync(path.resolve(__dirname, 'manifest.json'), 'utf8')
@@ -57,11 +55,7 @@ module.exports = (env = {}, argv = {}) => {
     fs.readFileSync(path.resolve(__dirname, 'manifest.full-overrides.json'), 'utf8')
   );
   const buildManifest = () =>
-    JSON.stringify(
-      buildProfile === 'full' ? { ...publicManifest, ...fullManifestOverrides } : publicManifest,
-      null,
-      2
-    );
+    JSON.stringify({ ...publicManifest, ...fullManifestOverrides }, null, 2);
 
   const commonConfig = {
     mode: isDev ? 'development' : 'production',

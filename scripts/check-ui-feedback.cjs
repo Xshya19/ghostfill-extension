@@ -2,6 +2,7 @@
 // Run: node scripts/check-ui-feedback.cjs
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
 
@@ -47,7 +48,30 @@ function loadSource(source, filename, resolve = require) {
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 const { flushSync } = require('react-dom');
-const { Toast } = loadSource(fs.readFileSync('src/frontend/ui/index.tsx', 'utf8'), 'index.tsx');
+const uiModuleCache = new Map();
+const resolveUiModule = (specifier) => {
+  if (specifier.startsWith('./')) {
+    const basePath = path.resolve('src/frontend/ui', specifier);
+    const resolvedPath = ['.ts', '.tsx', '.js', '.jsx']
+      .map((ext) => `${basePath}${ext}`)
+      .find((candidate) => fs.existsSync(candidate));
+    if (resolvedPath) {
+      if (!uiModuleCache.has(resolvedPath)) {
+        uiModuleCache.set(
+          resolvedPath,
+          loadSource(fs.readFileSync(resolvedPath, 'utf8'), resolvedPath, resolveUiModule)
+        );
+      }
+      return uiModuleCache.get(resolvedPath);
+    }
+  }
+  return require(specifier);
+};
+const { Toast } = loadSource(
+  fs.readFileSync('src/frontend/ui/index.tsx', 'utf8'),
+  'index.tsx',
+  resolveUiModule
+);
 const root = createRoot(document.getElementById('root'));
 flushSync(() => root.render(React.createElement(Toast, { message: null })));
 const region = document.querySelector('[role="status"]');
@@ -87,10 +111,40 @@ const webValidator = coreSource.statements.find(
   (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'isWebUrl'
 );
 const { isWebUrl } = loadSource(webValidator.getText(coreSource), 'web-url.ts');
+const truncateFn = coreSource.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'truncate'
+);
+const { truncate } = truncateFn
+  ? loadSource(truncateFn.getText(coreSource), 'truncate.ts')
+  : {
+      truncate: (str, maxLength = 100) =>
+        str.length > maxLength ? `${str.slice(0, maxLength - 3)}...` : str,
+    };
+const sanitizationCore = loadSource(
+  fs.readFileSync('src/utils/sanitization.core.ts', 'utf8'),
+  'sanitization.core.ts',
+  (name) => {
+    if (name.includes('logger')) {
+      return { createLogger: () => ({ debug() {}, warn() {} }) };
+    }
+    if (name.startsWith('./') || name.startsWith('../')) {
+      return {};
+    }
+    return require(name);
+  }
+);
 const extractionUtils = loadSource(
   fs.readFileSync('src/services/utils/extraction.utils.ts', 'utf8'),
   'extraction.utils.ts',
-  () => ({})
+  (name) => {
+    if (name.includes('sanitization.core')) {
+      return sanitizationCore;
+    }
+    if (name.includes('core')) {
+      return { truncate };
+    }
+    return {};
+  }
 );
 const { extractUrls } = loadSource(
   fs.readFileSync('src/services/extraction/urlExtractor.ts', 'utf8'),
@@ -181,9 +235,20 @@ assert.equal(
   ).link,
   'https://example.com/opaque/action'
 );
+const ipLiteralFn = coreSource.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'isIpLiteral'
+);
+const rootDomainFn = coreSource.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'rootDomain'
+);
+const { rootDomain } = loadSource(
+  `const { getDomain: getRegistrableDomain } = require('tldts');\n${ipLiteralFn.getText(coreSource)}\n${rootDomainFn.getText(coreSource)}\nmodule.exports = { rootDomain };`,
+  'root-domain.ts'
+);
 const { getSenderLabel } = loadSource(
   fs.readFileSync('src/utils/emailIdentity.ts', 'utf8'),
-  'identity.ts'
+  'identity.ts',
+  (name) => (name === './core' ? { rootDomain } : require(name))
 );
 assert.equal(getSenderLabel('Unknown Sender'), 'Unknown sender');
 assert.equal(getSenderLabel('Qwen <no-reply@qwen.ai>'), 'Qwen');
@@ -401,18 +466,32 @@ async function checkPageFeedback() {
     assert.match(styles, /prefers-reduced-motion/);
     assert.match(styles, /prefers-reduced-transparency/);
     assert.match(styles, /--gf-ink-soft: #60646c/);
-    loadSource(fs.readFileSync('src/content/ui/GhostLabel.ts', 'utf8'), 'GhostLabel.ts', resolve);
-    const label = document.createElement('ghost-label');
-    document.body.appendChild(label);
-    const childCount = label.shadowRoot.childElementCount;
-    assert.equal(label.getAttribute('data-theme'), 'light');
-    label.remove();
-    document.body.appendChild(label);
-    assert.equal(
-      label.shadowRoot.childElementCount,
-      childCount,
-      'Reconnected labels must not duplicate controls'
-    );
+    const shadowRoots = new WeakMap();
+    const originalAttachShadow = dom.window.Element.prototype.attachShadow;
+    dom.window.Element.prototype.attachShadow = function (init) {
+      const shadow = originalAttachShadow.call(this, init);
+      shadowRoots.set(this, shadow);
+      return shadow;
+    };
+    let label;
+    try {
+      loadSource(fs.readFileSync('src/content/ui/GhostLabel.ts', 'utf8'), 'GhostLabel.ts', resolve);
+      label = document.createElement('ghost-label');
+      document.body.appendChild(label);
+      const labelShadow = shadowRoots.get(label);
+      assert.ok(labelShadow, 'GhostLabel must attach a shadow root');
+      const childCount = labelShadow.childElementCount;
+      assert.equal(label.getAttribute('data-theme'), 'light');
+      label.remove();
+      document.body.appendChild(label);
+      assert.equal(
+        labelShadow.childElementCount,
+        childCount,
+        'Reconnected labels must not duplicate controls'
+      );
+    } finally {
+      dom.window.Element.prototype.attachShadow = originalAttachShadow;
+    }
     darkMode = true;
     listeners.forEach((listener) => listener({ settings: {} }));
     await Promise.resolve();

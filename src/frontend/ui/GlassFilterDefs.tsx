@@ -38,7 +38,10 @@ function Lens({ id, image, scale }: LensProps): React.ReactElement {
 }
 
 export function GlassFilterDefs(): React.ReactElement {
-  const asset = (name: string): string => chrome.runtime.getURL(`assets/${name}`);
+  const asset = (name: string): string =>
+    typeof chrome !== 'undefined' && typeof chrome.runtime?.getURL === 'function'
+      ? chrome.runtime.getURL(`assets/${name}`)
+      : `assets/${name}`;
 
   return (
     <svg

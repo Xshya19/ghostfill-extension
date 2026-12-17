@@ -2,6 +2,20 @@
 
 All notable changes are documented here.
 
+## 1.2.3 — 2026-12-17
+
+- **UI/UX, Accessibility & Liquid Glass Polish**:
+  - Completed a deep audit across popup, options, shared primitives, and in-page Shadow DOM overlays: WCAG AA dark/light contrast tokens (`--gf-ink-soft`, `--gf-coral-text`, `--gf-danger-text`, `--gf-mint`, `--gf-focus-ring-color`), `forced-colors` styles, reduced-transparency fixes, top-anchored toast viewport, visible thin scrollbars, `44px` hit areas, `tabular-nums`, and GPU `transform` transitions honoring `prefers-reduced-motion`.
+  - Fixed Options `ConfirmModal` sibling-isolation `inert` trap, `CLEAR_DATA` retry routing, scoped validation touch reveal, empty number input handling, inline custom-domain key error feedback, `savedGmailClientId` draft status, missing `htmlFor`/`id` label links, `role="progressbar"` semantics, `CommandPalette` NFD accent folding + `Home`/`End`, `CustomSelect` stacking/sticky-header clearance, responsive `<=560px` rows, and localized `autoConfirmLinksRiskNote` + Driftz copy in English and Spanish.
+  - Hardened `FloatingButton`, `GhostLabel`, `pageStatus`, and `FabAnchor` against host CSS resets (`!important` `:host` geometry/layering `FAB <= 2147483645 < GhostLabel 2147483646 < pageStatus 2147483647`), closed-Shadow-DOM focus loss, menu overflow, Escape tooltip dismissal, self-occlusion, and `check-ui-feedback.cjs` module resolution.
+  - Hardened popup components (`App`, `Hub`, `AliasPanel`, `EmailGenerator`, `SharedComponents`, `ProviderLogos`, `hooks`, `store`) and added animated mascot GIF reduced-motion `<picture>` fallback (`tests/ghost_logo.test.ts`).
+- **Always-Full Build Profile, Mascot & Bundle Optimization**:
+  - Standardized local scripts, webpack defaults, CI/release workflows, and docs to always compile the full build with both Gmail OAuth/aliases and temporary email support.
+  - Added the animated mascot GIF to `README.md` (`docs/assets/ghost-logo.gif`), removed the `CI Security` badge from `README.md`, and optimized the bundled popup GIF (`public/assets/icons/ghost-logo.gif`) from `394.16 KB` (`362×362`) to `39.95 KB` (`96×96`).
+- **Rust/Wasm Explicit Code Parity & Verification**:
+  - Expanded `crates/ghostnet-core/src/validation.rs` with full `explicitCode.ts` parity verified via `rust-anything` (`rust/explicitcode-rs`, 810/810 recorded cases, 19/19 gate checks), rebuilt synced `src/services/extraction/wasm/` artifacts, added `tests/explicit_code_wasm_parity.test.ts`, and documented the workflow in `docs/RUST_ANYTHING.md`.
+  - Replaced `require('node:crypto')` with ESM `import { webcrypto } from 'node:crypto'` in `tests/setup.ts` for clean ESLint compliance across `tests/`.
+
 ## 1.2.2 — 2026-12-04
 
 - **Dependency Security & Build Tooling**:

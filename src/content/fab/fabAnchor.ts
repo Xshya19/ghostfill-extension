@@ -62,7 +62,7 @@ const DRIFT_EPSILON = 0.5;
 const IDLE_FRAMES_BEFORE_SLEEP = 30;
 const Z_CACHE_TTL_MS = 8000;
 const Z_HEADROOM = 200;
-const MAX_Z = 2_147_483_000;
+const MAX_Z = 2_147_483_645;
 const IS_TEST_ENV =
   (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) ||
   (typeof process !== 'undefined' && Boolean(process.env?.VITEST));
@@ -260,7 +260,9 @@ export class FabAnchor {
       style.visibility === 'hidden' ||
       style.visibility === 'collapse' ||
       parseFloat(style.opacity || '1') === 0 ||
-      (!IS_TEST_ENV && target.offsetParent === null && style.position !== 'fixed')
+      (!IS_TEST_ENV &&
+        target.offsetParent === null &&
+        !this.isPositionedFixedOrSticky(target, style))
     ) {
       this.options.onHide('field-hidden');
       return;
@@ -311,26 +313,46 @@ export class FabAnchor {
     const zIndex = this.maxZIndex();
 
     let insetRight = margin;
+    let paddingLeft = 0;
+    let borderLeft = 0;
+    let borderRight = 0;
     const target = this.anchorEl;
     if (target) {
       try {
-        const paddingRight = parseFloat(window.getComputedStyle(target).paddingRight) || 0;
-        insetRight = paddingRight > 24 ? paddingRight + 4 : margin;
+        const targetStyle = window.getComputedStyle(target);
+        const paddingRight = parseFloat(targetStyle.paddingRight) || 0;
+        paddingLeft = parseFloat(targetStyle.paddingLeft) || 0;
+        borderLeft = parseFloat(targetStyle.borderLeftWidth) || 0;
+        borderRight = parseFloat(targetStyle.borderRightWidth) || 0;
+        insetRight = paddingRight > 24 ? paddingRight + borderRight + 4 : margin + borderRight;
       } catch {
         /* keep default */
       }
     }
+    const innerWidth = fieldRect.width - insetRight - paddingLeft - borderLeft;
 
     const centerY = visible.top + (visible.height - size) / 2;
+    const fieldUnclippedVertically =
+      fieldRect.height >= 28 && visible.height >= fieldRect.height - 2;
+    const safeClipTop = Math.max(viewport.top, clip.top);
+    const safeClipBottom = Math.min(viewport.bottom, clip.bottom);
+    const insideTop =
+      fieldUnclippedVertically && safeClipBottom - safeClipTop >= size
+        ? Math.min(Math.max(centerY, safeClipTop), safeClipBottom - size)
+        : centerY;
+    const sideTop =
+      fieldUnclippedVertically && viewport.height >= size
+        ? Math.min(Math.max(centerY, viewport.top), viewport.bottom - size)
+        : centerY;
     const candidates: Array<{ placement: FabPlacement; rect: Rect; inside: boolean }> = [];
 
     for (const placement of order) {
       switch (placement) {
         case 'inside-right':
-          if (fieldRect.width >= size + 28) {
+          if (fieldRect.width >= size + 28 && innerWidth >= size + 20) {
             candidates.push({
               placement,
-              rect: makeRect(visible.right - size - insetRight, centerY, size, size),
+              rect: makeRect(visible.right - size - insetRight, insideTop, size, size),
               inside: true,
             });
           }
@@ -338,14 +360,14 @@ export class FabAnchor {
         case 'outside-right':
           candidates.push({
             placement,
-            rect: makeRect(fieldRect.right + margin, centerY, size, size),
+            rect: makeRect(fieldRect.right + margin, sideTop, size, size),
             inside: false,
           });
           break;
         case 'outside-left':
           candidates.push({
             placement,
-            rect: makeRect(fieldRect.left - size - margin, centerY, size, size),
+            rect: makeRect(fieldRect.left - size - margin, sideTop, size, size),
             inside: false,
           });
           break;
@@ -371,9 +393,20 @@ export class FabAnchor {
         continue;
       }
       // Inside placements must stay inside the field's own clip rect, otherwise
-      // the FAB visually escapes its card/modal.
-      if (candidate.inside && !contains(clip, candidate.rect, 2)) {
-        continue;
+      // the FAB visually escapes its card/modal. Allow vertical centering overhang
+      // on compact 32-40px unclipped inputs inside tight wrappers.
+      if (candidate.inside) {
+        const verticalTolerance = fieldUnclippedVertically
+          ? Math.max(2, Math.ceil((size - fieldRect.height) / 2) + 2)
+          : 2;
+        const fitsClip =
+          candidate.rect.left >= clip.left - 2 &&
+          candidate.rect.right <= clip.right + 2 &&
+          candidate.rect.top >= clip.top - verticalTolerance &&
+          candidate.rect.bottom <= clip.bottom + verticalTolerance;
+        if (!fitsClip) {
+          continue;
+        }
       }
       if (this.isOccluded(candidate.rect)) {
         continue;
@@ -437,7 +470,11 @@ export class FabAnchor {
         }
 
         const topMost = stack.find((el) => {
-          if (el === host || host.contains(el) || el.closest('#ghostfill-fab')) {
+          if (
+            el === host ||
+            host.contains(el) ||
+            el.closest('#ghostfill-fab, #ghostfill-status-container, ghost-label')
+          ) {
             return false;
           }
           try {
@@ -471,8 +508,35 @@ export class FabAnchor {
     }
   }
 
+  private isPositionedFixedOrSticky(el: HTMLElement, style: CSSStyleDeclaration): boolean {
+    if (style.position === 'fixed' || style.position === 'sticky') {
+      return true;
+    }
+    let node: HTMLElement | null = el.parentElement;
+    let depth = 0;
+    while (node && depth < 40) {
+      try {
+        const nodeStyle = window.getComputedStyle(node);
+        if (nodeStyle.position === 'fixed' || nodeStyle.position === 'sticky') {
+          return true;
+        }
+      } catch {
+        break;
+      }
+      node = node.parentElement;
+      depth += 1;
+    }
+    return false;
+  }
+
   private clipRect(el: HTMLElement): Rect {
     let rect = visualViewportRect();
+    let elIsFixed = false;
+    try {
+      elIsFixed = window.getComputedStyle(el).position === 'fixed';
+    } catch {
+      /* ignore */
+    }
     let node: HTMLElement | null = el.parentElement;
     let depth = 0;
 
@@ -483,7 +547,14 @@ export class FabAnchor {
       } catch {
         break;
       }
-      if (isClippingContainer(style)) {
+      const createsFixedContainingBlock =
+        (style.transform && style.transform !== 'none') ||
+        (style.perspective && style.perspective !== 'none') ||
+        (style.filter && style.filter !== 'none') ||
+        (style.backdropFilter && style.backdropFilter !== 'none') ||
+        (style.contain && /layout|paint|strict|content/.test(style.contain));
+
+      if ((!elIsFixed || createsFixedContainingBlock) && isClippingContainer(style)) {
         const nodeRect = toRect(node.getBoundingClientRect());
         const next = intersect(rect, nodeRect);
         if (!next) {
@@ -492,7 +563,7 @@ export class FabAnchor {
         rect = next;
       }
       if (style.position === 'fixed') {
-        break;
+        elIsFixed = true;
       }
       node = node.parentElement;
       depth += 1;
@@ -522,7 +593,12 @@ export class FabAnchor {
       const children = document.body?.children ?? [];
       for (let i = 0; i < children.length; i += 1) {
         const child = children[i];
-        if (!(child instanceof HTMLElement) || child === this.options.host) {
+        if (
+          !(child instanceof HTMLElement) ||
+          child === this.options.host ||
+          child.id === 'ghostfill-status-container' ||
+          child.tagName.toLowerCase() === 'ghost-label'
+        ) {
           continue;
         }
         const value = parseInt(window.getComputedStyle(child).zIndex, 10);

@@ -258,40 +258,42 @@ body:has(.options-app) {
     inset 0 -1px 0 rgba(0, 45, 121, 0.14);
 }
 
-.app
-  :is(
-    .gf-btn--primary,
-    .email-hero-otp-btn,
-    .email-hero-link-btn,
-    .alias-message-action-btn--primary,
-    .otp-action-primary,
-    .alias-connect-btn,
-    .alias-oauth-connect-btn,
-    .hub-gmail-connect-btn,
-    .onboarding-btn
-  ):hover:not(:disabled),
-.options-app .gf-btn--primary:hover:not(:disabled) {
-  background: var(--gf-lens-accent-hover);
-}
+@media (hover: hover) and (pointer: fine) {
+  .app
+    :is(
+      .gf-btn--primary,
+      .email-hero-otp-btn,
+      .email-hero-link-btn,
+      .alias-message-action-btn--primary,
+      .otp-action-primary,
+      .alias-connect-btn,
+      .alias-oauth-connect-btn,
+      .hub-gmail-connect-btn,
+      .onboarding-btn
+    ):hover:not(:disabled),
+  .options-app .gf-btn--primary:hover:not(:disabled) {
+    background: var(--gf-lens-accent-hover);
+  }
 
-.app
-  :is(
-    .header-actions .icon-button,
-    .header-actions .gf-icon-btn,
-    .identity-actions .action-icon,
-    .email-back-btn,
-    .alias-inbox-refresh,
-    .alias-message-modal-close
-  ):hover,
-.options-app
-  :is(.command-palette-trigger-btn, .theme-toggle-header-btn, .gf-custom-select-trigger):hover,
-:is(.app, .options-app)
-  :is(
-    .gf-btn:not(.gf-btn--primary, .gf-btn--danger, .gf-btn--ghost),
-    .gf-icon-btn:not(.gf-icon-btn--danger)
-  ):hover:not(:disabled) {
-  background: var(--gf-lens-fill-hover);
-  border-color: var(--gf-lens-rim);
+  .app
+    :is(
+      .header-actions .icon-button,
+      .header-actions .gf-icon-btn,
+      .identity-actions .action-icon,
+      .email-back-btn,
+      .alias-inbox-refresh,
+      .alias-message-modal-close
+    ):hover,
+  .options-app
+    :is(.command-palette-trigger-btn, .theme-toggle-header-btn, .gf-custom-select-trigger):hover,
+  :is(.app, .options-app)
+    :is(
+      .gf-btn:not(.gf-btn--primary, .gf-btn--danger, .gf-btn--ghost),
+      .gf-icon-btn:not(.gf-icon-btn--danger)
+    ):hover:not(:disabled) {
+    background: var(--gf-lens-fill-hover);
+    border-color: var(--gf-lens-rim);
+  }
 }
 
 /* Navigation keeps its geometry and labels stable while the lens moves. */
@@ -413,8 +415,10 @@ body:has(.options-app) {
   backdrop-filter: blur(7px) saturate(160%);
 }
 
-.app :is(.otp-badge, .link-badge):hover:not(:disabled) {
-  background: var(--gf-lens-fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .app :is(.otp-badge, .link-badge):hover:not(:disabled) {
+    background: var(--gf-lens-fill-hover);
+  }
 }
 
 .options-app .toggle::before {
@@ -488,7 +492,8 @@ body:has(.options-app) {
     .alias-inbox-list,
     .alias-history-list
   ) {
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--gf-ink-soft-rgb), 0.35) transparent;
 }
 
 .app
@@ -504,7 +509,41 @@ body:has(.options-app) {
     .alias-inbox-list,
     .alias-history-list
   )::-webkit-scrollbar {
-  display: none;
+  width: 5px;
+  height: 5px;
+}
+
+.app
+  :is(
+    .alias-message-modal-body,
+    .hub-inbox-scroll,
+    .inbox-list,
+    .inbox-list-default,
+    .inbox-list-scroll,
+    .detail-content-scroll,
+    .detail-view-content,
+    .alias-tab-content-area,
+    .alias-inbox-list,
+    .alias-history-list
+  )::-webkit-scrollbar-thumb {
+  background: rgba(var(--gf-ink-soft-rgb), 0.35);
+  border-radius: 999px;
+}
+
+.app
+  :is(
+    .alias-message-modal-body,
+    .hub-inbox-scroll,
+    .inbox-list,
+    .inbox-list-default,
+    .inbox-list-scroll,
+    .detail-content-scroll,
+    .detail-view-content,
+    .alias-tab-content-area,
+    .alias-inbox-list,
+    .alias-history-list
+  )::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* Settings uses one grouped surface per topic. A quiet heading and hairline
@@ -595,7 +634,7 @@ body:has(.options-app) {
   border-top-color: var(--gf-glass-stroke);
 }
 
-[data-theme='light'] .app .hub-email-panel > .inbox-section .inbox-item {
+.app .hub-email-panel > .inbox-section .inbox-item {
   min-height: 84px;
   gap: 11px;
   padding-block: 13px;
@@ -765,9 +804,7 @@ body:has(.options-app) {
       .sidebar-nav-item[aria-selected='true'],
       .command-palette-trigger-btn,
       .theme-toggle-header-btn,
-      .gf-custom-select-trigger,
-      .toggle::before,
-      .toggle-slider
+      .gf-custom-select-trigger
     ),
   :is(.app, .options-app) :is(.gf-btn, .gf-icon-btn, .gf-tabs),
   .app
@@ -806,13 +843,40 @@ body:has(.options-app) {
       .alias-message-action-btn--primary,
       .otp-action-primary,
       .alias-connect-btn,
+      .alias-connect-btn:not(.secondary-btn),
       .alias-oauth-connect-btn,
       .hub-gmail-connect-btn,
+      .onboarding-btn
+    ),
+  [data-theme='dark']
+    .app
+    :is(
+      .gf-btn--primary,
+      .alias-connect-btn:not(.secondary-btn),
+      .alias-oauth-connect-btn,
+      .hub-gmail-connect-btn,
+      .alias-message-action-btn--primary,
+      .email-hero-otp-btn,
+      .email-hero-link-btn,
       .onboarding-btn
     ),
   .options-app .gf-btn--primary {
     color: #fff;
     background: var(--gf-primary-fill);
+  }
+
+  [data-theme='dark'] .app :is(.hub-email-selector-bg, .alias-tab-bg) {
+    background: var(--gf-surface);
+    border-color: var(--gf-line-2);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :is(.app, .options-app) .gf-btn--danger {
+    color: #fff;
+    background: var(--gf-danger);
+    border-color: var(--gf-danger);
   }
 
   .options-app .toggle[aria-checked='true']::before {

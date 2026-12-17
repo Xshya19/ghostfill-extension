@@ -47,17 +47,42 @@ jobs:
       - run: npm test
       - run: npm run eval
       - run: npm run build
+      - name: Verify full build profile (Gmail + Temp Mail)
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifest = JSON.parse(fs.readFileSync("dist/manifest.json", "utf8"));
+            const permissions = Array.isArray(manifest.permissions) ? manifest.permissions : [];
+            const hostPermissions = Array.isArray(manifest.host_permissions) ? manifest.host_permissions : [];
+            const failures = [];
+            if (!manifest.oauth2?.client_id) {
+              failures.push("dist/manifest.json is missing oauth2.client_id");
+            }
+            for (const required of ["identity", "scripting"]) {
+              if (!permissions.includes(required)) {
+                failures.push("permissions is missing " + required);
+              }
+            }
+            for (const requiredHost of ["https://www.googleapis.com/*", "https://api.driftz.net/*"]) {
+              if (!hostPermissions.includes(requiredHost)) {
+                failures.push("host_permissions is missing " + requiredHost);
+              }
+            }
+            if (failures.length > 0) {
+              console.error("FAIL: CI build does not include full Gmail + temp-mail capabilities:");
+              for (const failure of failures) {
+                console.error("  - " + failure);
+              }
+              process.exit(1);
+            }
+            console.log("PASS: dist/manifest.json includes full Gmail OAuth and temp-mail permissions.");
+          '
       - run: node scripts/sw-smoke.cjs
       - run: npm run bundle:check
       - run: npm run zip
       - name: Verify package checksum
         run: sha256sum --check ghostfill-extension-v*.zip.sha256
-      - name: Verify public release profile
-        run: npm run build:public
-      - name: Smoke test public service worker
-        run: node scripts/sw-smoke.cjs
-      - name: Check public bundle size
-        run: npm run bundle:check
 
   windows-updater:
     name: Windows updater smoke check
@@ -74,5 +99,5 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci
-      - run: npm run build:public
+      - run: npm run build
       - run: node scripts/check-extension-update.cjs

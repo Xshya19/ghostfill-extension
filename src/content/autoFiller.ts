@@ -1186,7 +1186,7 @@ export class AutoFiller {
         });
         processBatch();
       } else {
-        document.body.setAttribute('data-ghost-injected', 'true');
+        (document.body ?? document.documentElement)?.setAttribute('data-ghost-injected', 'true');
       }
     };
 
@@ -1244,7 +1244,11 @@ export class AutoFiller {
     if (typeof ghost.attachToAttribute !== 'function') {
       return;
     }
-    document.body.appendChild(ghost);
+    const attachTarget = document.documentElement ?? document.body;
+    if (!attachTarget) {
+      return;
+    }
+    attachTarget.appendChild(ghost);
     ghost.attachToAttribute(input, () => {
       void this.handleIconClick(input, type);
     });
@@ -2205,6 +2209,7 @@ export class AutoFiller {
       this.latestPendingOTP = null;
     }
     deepQuerySelectorAll('ghost-label').forEach((el: Element) => el.remove());
-    document.body.removeAttribute('data-ghost-injected');
+    document.body?.removeAttribute('data-ghost-injected');
+    document.documentElement?.removeAttribute('data-ghost-injected');
   }
 }

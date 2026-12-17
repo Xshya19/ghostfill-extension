@@ -89,22 +89,24 @@
   backdrop-filter: blur(4px) url(#gf-optic-icon) saturate(160%);
 }
 
-.app
-  :is(
-    .gf-btn:not(.gf-btn--primary, .gf-btn--danger, .gf-btn--ghost),
-    .identity-action-btn:not(.gf-btn--primary),
-    .alias-copy-btn,
-    .alias-message-action-btn:not(.alias-message-action-btn--primary),
-    .alias-connect-btn.secondary-btn,
-    .otp-action-secondary
-  ):hover:not(:disabled) {
-  color: var(--gf-ink);
-  background: var(--gf-glass-control-hover);
-  border-color: var(--gf-glass-border);
-  box-shadow:
-    var(--gf-glass-inner),
-    0 2px 5px rgba(0, 0, 0, 0.08);
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .app
+    :is(
+      .gf-btn:not(.gf-btn--primary, .gf-btn--danger, .gf-btn--ghost),
+      .identity-action-btn:not(.gf-btn--primary),
+      .alias-copy-btn,
+      .alias-message-action-btn:not(.alias-message-action-btn--primary),
+      .alias-connect-btn.secondary-btn,
+      .otp-action-secondary
+    ):hover:not(:disabled) {
+    color: var(--gf-ink);
+    background: var(--gf-glass-control-hover);
+    border-color: var(--gf-glass-border);
+    box-shadow:
+      var(--gf-glass-inner),
+      0 2px 5px rgba(0, 0, 0, 0.08);
+    filter: none;
+  }
 }
 
 .app .alias-copy-btn {
@@ -113,6 +115,8 @@
 
 .app .alias-copy-btn--copied {
   color: var(--gf-mint-text);
+  background: var(--gf-success-soft);
+  border-color: rgba(var(--gf-mint-rgb), 0.35);
 }
 
 /* Tinted glass keeps enough density for white action labels in both themes. */
@@ -137,25 +141,27 @@
   backdrop-filter: none;
 }
 
-.app
-  :is(
-    .gf-btn--primary,
-    .alias-connect-btn:not(.secondary-btn),
-    .alias-oauth-connect-btn,
-    .hub-gmail-connect-btn,
-    .alias-message-action-btn--primary,
-    .email-hero-otp-btn,
-    .email-hero-link-btn,
-    .onboarding-btn
-  ):hover:not(:disabled) {
-  color: #fff;
-  background: var(--gf-primary-fill-deep);
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.23),
-    0 3px 8px rgba(0, 72, 160, 0.2);
-  filter: none;
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .app
+    :is(
+      .gf-btn--primary,
+      .alias-connect-btn:not(.secondary-btn),
+      .alias-oauth-connect-btn,
+      .hub-gmail-connect-btn,
+      .alias-message-action-btn--primary,
+      .email-hero-otp-btn,
+      .email-hero-link-btn,
+      .onboarding-btn
+    ):hover:not(:disabled) {
+    color: #fff;
+    background: var(--gf-primary-fill-deep);
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.23),
+      0 3px 8px rgba(0, 72, 160, 0.2);
+    filter: none;
+    opacity: 1;
+  }
 }
 
 .app .gf-btn--danger {
@@ -169,11 +175,13 @@
   backdrop-filter: none;
 }
 
-.app .gf-btn--danger:hover:not(:disabled) {
-  color: #fff;
-  background: var(--gf-danger-fill-deep);
-  border-color: rgba(255, 255, 255, 0.23);
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .app .gf-btn--danger:hover:not(:disabled) {
+    color: #fff;
+    background: var(--gf-danger-fill-deep);
+    border-color: rgba(255, 255, 255, 0.23);
+    filter: none;
+  }
 }
 
 .app
@@ -371,47 +379,49 @@
   z-index: 1;
 }
 
-.app
-  :is(
-    .header-actions .gf-icon-btn,
-    .header-actions .icon-button,
-    .identity-actions .action-icon,
-    .inbox-header-row .action-icon,
-    .alias-inbox-refresh,
-    .alias-message-modal-close,
-    .detail-view-header .detail-view-back-btn,
-    .eye-button,
-    .alias-inbox-open-btn,
-    .alias-history-copy-btn,
-    .alias-history-item .action-icon,
-    .copy-button,
-    .email-back-btn
-  ):hover:not(:disabled) {
-  color: var(--gf-ink);
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  transform: none;
-}
+@media (hover: hover) and (pointer: fine) {
+  .app
+    :is(
+      .header-actions .gf-icon-btn,
+      .header-actions .icon-button,
+      .identity-actions .action-icon,
+      .inbox-header-row .action-icon,
+      .alias-inbox-refresh,
+      .alias-message-modal-close,
+      .detail-view-header .detail-view-back-btn,
+      .eye-button,
+      .alias-inbox-open-btn,
+      .alias-history-copy-btn,
+      .alias-history-item .action-icon,
+      .copy-button,
+      .email-back-btn
+    ):hover:not(:disabled) {
+    color: var(--gf-ink);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+  }
 
-.app
-  :is(
-    .header-actions .gf-icon-btn,
-    .header-actions .icon-button,
-    .identity-actions .action-icon,
-    .inbox-header-row .action-icon,
-    .alias-inbox-refresh,
-    .alias-message-modal-close,
-    .detail-view-header .detail-view-back-btn,
-    .eye-button,
-    .alias-inbox-open-btn,
-    .alias-history-copy-btn,
-    .alias-history-item .action-icon,
-    .copy-button,
-    .email-back-btn
-  ):hover:not(:disabled)::before {
-  border-color: var(--gf-glass-border);
-  background: var(--gf-glass-control-hover);
+  .app
+    :is(
+      .header-actions .gf-icon-btn,
+      .header-actions .icon-button,
+      .identity-actions .action-icon,
+      .inbox-header-row .action-icon,
+      .alias-inbox-refresh,
+      .alias-message-modal-close,
+      .detail-view-header .detail-view-back-btn,
+      .eye-button,
+      .alias-inbox-open-btn,
+      .alias-history-copy-btn,
+      .alias-history-item .action-icon,
+      .copy-button,
+      .email-back-btn
+    ):hover:not(:disabled)::before {
+    border-color: var(--gf-glass-border);
+    background: var(--gf-glass-control-hover);
+  }
 }
 
 .app
@@ -471,6 +481,11 @@
   color: var(--gf-mint-text);
 }
 
+.app :is(.action-icon.success, .copy-button.copy-success)::before {
+  background: var(--gf-success-soft);
+  border-color: rgba(var(--gf-mint-rgb), 0.35);
+}
+
 .app :is(.header-actions .gf-icon-btn, .header-actions .icon-button) > svg {
   width: 18px;
   height: 18px;
@@ -524,8 +539,9 @@
 .app .alias-message-modal-actions .alias-message-modal-view-toggle {
   position: relative;
   isolation: isolate;
-  flex: 0 0 148px;
-  width: 148px;
+  flex: 0 1 124px;
+  width: auto;
+  min-width: 108px;
   max-width: 100%;
   height: 44px;
   gap: 0;
@@ -612,7 +628,8 @@
 }
 
 .app .alias-message-action-btn--copy-code {
-  min-width: max-content;
+  flex: 1.25 1 0;
+  min-width: 0;
 }
 
 .app .alias-message-action-btn > span {
@@ -674,7 +691,7 @@
 }
 
 .app .inbox-action-label {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--gf-ink-soft);
 }
 
@@ -683,14 +700,16 @@
   z-index: 1;
 }
 
-.app :is(.otp-badge, .link-badge):hover:not(:disabled) {
-  background: transparent;
-  border-color: transparent;
-}
+@media (hover: hover) and (pointer: fine) {
+  .app :is(.otp-badge, .link-badge):hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+  }
 
-.app :is(.otp-badge, .link-badge):hover:not(:disabled)::before {
-  background: var(--gf-glass-control-hover);
-  border-color: var(--gf-glass-border);
+  .app :is(.otp-badge, .link-badge):hover:not(:disabled)::before {
+    background: var(--gf-glass-control-hover);
+    border-color: var(--gf-glass-border);
+  }
 }
 
 /* Inline navigation is a label with a generous hit target, not another card. */
@@ -705,15 +724,18 @@
   backdrop-filter: none;
 }
 
-.app :is(.view-all-btn, .email-viewer-expand-btn):hover {
-  color: var(--gf-primary-text);
-  background: rgba(var(--gf-primary-rgb), 0.08);
-  border-color: transparent;
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .app :is(.view-all-btn, .email-viewer-expand-btn):hover {
+    color: var(--gf-primary-text);
+    background: rgba(var(--gf-primary-rgb), 0.08);
+    border-color: transparent;
+    box-shadow: none;
+  }
 }
 
 /* Destructive account utilities read as text until the pointer approaches. */
 .app :is(.alias-clear-history-btn, .inbox-clear-btn, .alias-signout-btn) {
+  min-width: 44px;
   min-height: 44px;
   padding-inline: 10px;
   border-color: transparent;
@@ -726,14 +748,16 @@
   font-weight: 600;
 }
 
-.app :is(.alias-clear-history-btn, .inbox-clear-btn, .alias-signout-btn):hover:not(:disabled) {
-  color: var(--gf-danger);
-  border-color: transparent;
-  background: rgba(var(--gf-danger-rgb), 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .app :is(.alias-clear-history-btn, .inbox-clear-btn, .alias-signout-btn):hover:not(:disabled) {
+    color: var(--gf-danger-text, var(--gf-coral-text));
+    border-color: transparent;
+    background: rgba(var(--gf-danger-rgb), 0.08);
+  }
 }
 
 .app button:focus-visible {
-  outline: 2px solid var(--gf-primary);
+  outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary));
   outline-offset: 2px;
 }
 
@@ -777,7 +801,7 @@
     border-color: var(--gf-line-2);
     box-shadow: none;
   }
-  .app
+  :is(.app, [data-theme='dark'] .app)
     :is(
       .gf-btn:not(.gf-btn--primary, .gf-btn--danger, .gf-btn--ghost),
       .identity-action-btn:not(.gf-btn--primary),
@@ -792,7 +816,7 @@
       .alias-tab-bg,
       .alias-view-toggle-btn--active
     ),
-  .app
+  :is(.app, [data-theme='dark'] .app)
     :is(
       .header-actions .gf-icon-btn,
       .header-actions .icon-button,
@@ -823,7 +847,8 @@
     transition: none;
   }
   .app button {
-    transition-duration: 0.01ms;
+    transition-property: opacity, background-color, border-color, color;
+    transition-duration: 120ms;
   }
 
   .app button:active:not(:disabled) {
@@ -839,5 +864,43 @@
   .app :is(.hub-email-selector-bg, .alias-tab-bg),
   .app .alias-message-modal-view-toggle::before {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .app
+    :is(
+      .gf-btn,
+      .identity-action-btn,
+      .alias-copy-btn,
+      .alias-connect-btn,
+      .alias-oauth-connect-btn,
+      .hub-gmail-connect-btn,
+      .alias-message-action-btn,
+      .email-hero-otp-btn,
+      .email-hero-link-btn,
+      .onboarding-btn
+    ) {
+    border: 1px solid ButtonBorder;
+    forced-color-adjust: none;
+  }
+
+  .app
+    :is(
+      .gf-btn--primary,
+      .alias-connect-btn:not(.secondary-btn),
+      .alias-oauth-connect-btn,
+      .hub-gmail-connect-btn,
+      .alias-message-action-btn--primary,
+      .email-hero-otp-btn,
+      .email-hero-link-btn,
+      .onboarding-btn,
+      .hub-email-selector-btn--active,
+      .alias-tab-btn[aria-selected='true'],
+      .alias-view-toggle-btn--active
+    ) {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
   }
 }

@@ -191,6 +191,7 @@ interface ToggleProps {
   onChange: (checked: boolean) => void;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   id?: string;
   disabled?: boolean;
 }
@@ -200,6 +201,7 @@ export const ToggleSwitch: React.FC<ToggleProps> = ({
   onChange,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   id,
   disabled = false,
 }) => (
@@ -211,6 +213,7 @@ export const ToggleSwitch: React.FC<ToggleProps> = ({
     aria-checked={checked}
     aria-label={ariaLabel}
     aria-labelledby={ariaLabelledBy}
+    aria-describedby={ariaDescribedBy}
     aria-disabled={disabled}
     type="button"
     disabled={disabled}
@@ -281,8 +284,15 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     try {
       const rect = trigger.getBoundingClientRect();
       const panelH = Math.min(options.length * 44 + 12, 280, window.innerHeight * 0.45);
+      const headerBottom =
+        document.querySelector('.options-header')?.getBoundingClientRect().bottom ?? 0;
+      const sidebarRect =
+        window.innerWidth <= 860
+          ? document.querySelector('.settings-sidebar')?.getBoundingClientRect()
+          : null;
+      const topBarrier = Math.max(headerBottom, sidebarRect ? sidebarRect.bottom : 0);
       const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
+      const spaceAbove = rect.top - topBarrier;
       setOpenUp(spaceBelow < panelH + 12 && spaceAbove > panelH + 12);
     } catch {
       setOpenUp(false);

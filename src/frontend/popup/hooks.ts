@@ -44,6 +44,33 @@ const emailExtractionKey = (email: Email): string =>
     contentToString(email.htmlBody),
   ]);
 
+const shallowRecordEqual = (
+  a: Record<string, string | null>,
+  b: Record<string, string | null>
+): boolean => {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) {
+    return false;
+  }
+  for (const key of keysA) {
+    if (a[key] !== b[key] || !(key in b)) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const isSameStorageValue = <T>(prev: T, next: T): boolean => {
+  if (Object.is(prev, next)) {
+    return true;
+  }
+  if (Array.isArray(prev) && Array.isArray(next) && prev.length === 0 && next.length === 0) {
+    return true;
+  }
+  return false;
+};
+
 /**
  * Hook to asynchronously extract high-quality OTPs from a list of emails
  * using the background script's 12-layer extractor.
@@ -76,12 +103,14 @@ export function useOTPExtractor(emails: Email[]): {
     linksRef.current = Object.fromEntries(
       Object.entries(linksRef.current).filter(([id]) => activeIds.has(id))
     );
-    setEmailOTPs((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([id]) => activeIds.has(id)))
-    );
-    setEmailLinks((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([id]) => activeIds.has(id)))
-    );
+    setEmailOTPs((prev) => {
+      const next = Object.fromEntries(Object.entries(prev).filter(([id]) => activeIds.has(id)));
+      return shallowRecordEqual(prev, next) ? prev : next;
+    });
+    setEmailLinks((prev) => {
+      const next = Object.fromEntries(Object.entries(prev).filter(([id]) => activeIds.has(id)));
+      return shallowRecordEqual(prev, next) ? prev : next;
+    });
 
     const fetchMissing = async () => {
       // Find emails that we haven't extracted yet using ref to avoid stale closure
@@ -139,9 +168,17 @@ export function useOTPExtractor(emails: Email[]): {
             if (response?.success) {
               extractedKeysRef.current[email.id] = emailExtractionKey(email);
               otpsRef.current = { ...otpsRef.current, [email.id]: otpVal };
-              setEmailOTPs((prev) => ({ ...prev, [email.id]: otpVal }));
+              setEmailOTPs((prev) =>
+                email.id in prev && prev[email.id] === otpVal
+                  ? prev
+                  : { ...prev, [email.id]: otpVal }
+              );
               linksRef.current = { ...linksRef.current, [email.id]: linkVal };
-              setEmailLinks((prev) => ({ ...prev, [email.id]: linkVal }));
+              setEmailLinks((prev) =>
+                email.id in prev && prev[email.id] === linkVal
+                  ? prev
+                  : { ...prev, [email.id]: linkVal }
+              );
             }
           }
         } catch {
@@ -166,14 +203,23 @@ export function useStorageSubscription<K extends keyof StorageSchema>(
 ): StorageSchema[K] | null {
   const [value, setValue] = useState<StorageSchema[K] | null>(initialValue);
   const initialValueRef = useRef(initialValue);
+  const hasStoredValueRef = useRef(false);
   const refreshSeqRef = useRef(0);
 
   useEffect(() => {
     initialValueRef.current = initialValue;
+    if (!hasStoredValueRef.current) {
+      setValue((prev) => (isSameStorageValue(prev, initialValue) ? prev : initialValue));
+    }
   }, [initialValue]);
 
   useEffect(() => {
     let isMounted = true;
+    hasStoredValueRef.current = false;
+    setValue((prev) =>
+      isSameStorageValue(prev, initialValueRef.current) ? prev : initialValueRef.current
+    );
+
     const refreshValue = async (): Promise<void> => {
       const seq = ++refreshSeqRef.current;
       try {
@@ -181,10 +227,15 @@ export function useStorageSubscription<K extends keyof StorageSchema>(
         if (!isMounted || seq !== refreshSeqRef.current) {
           return;
         }
-        setValue((data ?? null) as StorageSchema[K] | null);
+        hasStoredValueRef.current = data !== undefined && data !== null;
+        const nextValue = (data ?? initialValueRef.current) as StorageSchema[K] | null;
+        setValue((prev) => (isSameStorageValue(prev, nextValue) ? prev : nextValue));
       } catch {
         if (isMounted && seq === refreshSeqRef.current) {
-          setValue(initialValueRef.current);
+          hasStoredValueRef.current = false;
+          setValue((prev) =>
+            isSameStorageValue(prev, initialValueRef.current) ? prev : initialValueRef.current
+          );
         }
       }
     };
@@ -229,7 +280,9 @@ export function useConnectivity(): { online: boolean } {
   );
 
   useEffect(() => {
-    const unsubscribe = watchConnectivity(setOnline);
+    const unsubscribe = watchConnectivity((nextOnline) => {
+      setOnline((prev) => (prev === nextOnline ? prev : nextOnline));
+    });
 
     const onRuntimeMessage = (message: unknown): undefined => {
       const typed = message as { action?: string; payload?: { online?: boolean } };
@@ -238,7 +291,8 @@ export function useConnectivity(): { online: boolean } {
         typed.action === 'CONNECTIVITY_CHANGE' &&
         typeof typed.payload?.online === 'boolean'
       ) {
-        setOnline(typed.payload.online);
+        const nextOnline = typed.payload.online;
+        setOnline((prev) => (prev === nextOnline ? prev : nextOnline));
       }
       return undefined; // no async response — close the message channel
     };

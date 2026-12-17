@@ -1,6 +1,6 @@
 {
   "name": "ghostfill-extension",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Chrome extension for disposable email, password generation, and deterministic OTP extraction during signup verification.",
   "private": true,
   "homepage": "https://github.com/Xshya19/ghostfill-extension#readme",
@@ -15,12 +15,12 @@
     "dev": "webpack --watch --mode=development",
     "logs": "node scripts/log_server.js",
     "build": "npm run clean && webpack --env profile=full --mode=production",
-    "build:public": "npm run clean && webpack --env profile=public --mode=production",
+    "build:public": "npm run build",
     "bundle:check": "node scripts/check-bundle-size.js",
     "build:dev": "npm run clean && webpack --env profile=full --mode=development",
     "build:full": "npm run build",
     "build:full:dev": "npm run build:dev",
-    "build:public:dev": "npm run clean && webpack --env profile=public --mode=development",
+    "build:public:dev": "npm run build:dev",
     "lint": "eslint src/ --ext .ts,.tsx",
     "lint:fix": "eslint src/ --ext .ts,.tsx --fix",
     "format:check": "prettier --end-of-line auto --check \"*.{json,md,cjs,js,ts}\" \"{src,scripts,tests,public}/**/*.{ts,tsx,js,cjs,json,css,html,md}\"",
@@ -41,7 +41,7 @@
     "zip": "node scripts/build-zip.js",
     "icons:brand": "python scripts/update-brand-icons.py",
     "build:zip": "npm run build && npm run zip",
-    "build:public:zip": "npm run build:public && npm run zip"
+    "build:public:zip": "npm run build:zip"
   },
   "keywords": [
     "chrome-extension",

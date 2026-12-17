@@ -19,18 +19,23 @@ const STYLES = `
 ${generateHostThemeStyles()}
 :host {
   all: initial;
-  display: block;
-  position: absolute;
-  z-index: 2147483646;
+  display: block !important;
+  position: absolute !important;
+  z-index: 2147483646 !important;
   isolation: isolate;
   cursor: pointer;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  direction: ltr !important;
+  writing-mode: horizontal-tb !important;
+  text-align: start !important;
   pointer-events: auto;
-  box-sizing: content-box;
-  width: 28px;
-  height: 28px;
-  padding: 8px;
-  margin: -8px;
+  box-sizing: content-box !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 8px !important;
+  margin: -8px !important;
   border-radius: 14px;
   transition: opacity 160ms ease-out;
 }
@@ -41,7 +46,7 @@ ${generateHostThemeStyles()}
   width: 100%;
   height: 100%;
   border-radius: 10px;
-  border: 1px solid var(--gf-glass-stroke);
+  border: 1px solid var(--gf-glass-rim, var(--gf-glass-stroke));
   background: var(--gf-glass-solid);
   color: var(--gf-primary-text);
   box-shadow: var(--gf-glass-inner), var(--gf-shadow-sm);
@@ -50,12 +55,8 @@ ${generateHostThemeStyles()}
     border-color 140ms ease-out,
     background-color 140ms ease-out;
 }
-:host(:hover) .ghost-icon-container {
-  background: var(--gf-glass-control-hover, var(--gf-surface-2));
-  border-color: var(--gf-glass-border);
-}
 .ghost-icon-container:active { transform: scale(0.96); }
-:host(:focus-visible) { outline: 2px solid var(--gf-primary); outline-offset: 2px; }
+:host(:focus-visible) { outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary)); outline-offset: 2px; }
 .ghost-svg { width: 15px; height: 15px; }
 .gl-spinner {
   width: 14px;
@@ -83,7 +84,7 @@ ${generateHostThemeStyles()}
   transform: translateX(calc(-50% + var(--gl-tooltip-shift, 0px))) translateY(3px);
   padding: 7px 10px;
   background: var(--gf-glass-solid);
-  border: 1px solid var(--gf-glass-stroke);
+  border: 1px solid var(--gf-glass-rim, var(--gf-glass-stroke));
   border-radius: 10px;
   color: var(--gf-ink);
   box-shadow: var(--gf-glass-shadow);
@@ -97,10 +98,21 @@ ${generateHostThemeStyles()}
   visibility: hidden;
   transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 120ms;
 }
-:host(:hover) .gl-tooltip, :host(:focus-visible) .gl-tooltip {
+:host(:focus-visible) .gl-tooltip:not(.gl-tooltip-dismissed) {
   opacity: 1;
   visibility: visible;
   transform: translateX(calc(-50% + var(--gl-tooltip-shift, 0px))) translateY(0);
+}
+@media (hover: hover) and (pointer: fine) {
+  :host(:hover) .ghost-icon-container {
+    background: var(--gf-glass-control-hover, var(--gf-surface-2));
+    border-color: var(--gf-glass-rim, var(--gf-glass-border));
+  }
+  :host(:hover) .gl-tooltip:not(.gl-tooltip-dismissed) {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(calc(-50% + var(--gl-tooltip-shift, 0px))) translateY(0);
+  }
 }
 :host(.gl-entering), :host(.gl-exiting) { opacity: 0; }
 :host(.gl-exiting) { pointer-events: none; }
@@ -169,7 +181,7 @@ class GhostLabelIcons {
             stroke-linecap="round"/>
     </svg>`;
 
-  static readonly SPINNER = `<div class="gl-spinner" role="status" aria-label="Loading"></div>`;
+  static readonly SPINNER = `<div class="gl-spinner" aria-hidden="true"></div>`;
 
   static forFieldType(fieldType: FieldType): string {
     switch (fieldType) {
@@ -212,27 +224,38 @@ class PositionEngine {
       return { top: 0, left: 0, visible: false };
     }
 
-    // Field too narrow
-    if (rect.width < this.MIN_FIELD_W) {
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const paddingRight = parseFloat(style.paddingRight) || 0;
+    const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+    const borderRight = parseFloat(style.borderRightWidth) || 0;
+    const rightChrome = paddingRight + borderRight;
+    const innerWidth = rect.width - rightChrome - paddingLeft - borderLeft;
+
+    // Field too narrow (either outer width or usable inner width)
+    if (rect.width < this.MIN_FIELD_W || innerWidth < this.MIN_FIELD_W) {
       return { top: 0, left: 0, visible: false };
     }
 
-    // Off-screen check
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) {
+    // Off-screen check (visualViewport aware)
+    const vv = window.visualViewport;
+    const vvLeft = vv ? vv.offsetLeft : 0;
+    const vvTop = vv ? vv.offsetTop : 0;
+    const vw = vv ? vv.width : window.innerWidth;
+    const vh = vv ? vv.height : window.innerHeight;
+    if (
+      rect.bottom < vvTop ||
+      rect.top > vvTop + vh ||
+      rect.right < vvLeft ||
+      rect.left > vvLeft + vw
+    ) {
       return { top: 0, left: 0, visible: false };
     }
 
     const scrollX = window.scrollX || window.pageXOffset;
     const scrollY = window.scrollY || window.pageYOffset;
 
-    // Account for field padding on the right to stay inside the "content" area
-    const paddingRight = parseFloat(style.paddingRight) || 0;
-    const borderRight = parseFloat(style.borderRightWidth) || 0;
-
-    // Place icon inside the field, inset from the right
-    const left = rect.right + scrollX - this.ICON_SIZE - this.INSET - paddingRight - borderRight;
+    // Place icon inside the field, inset from the inner right edge
+    const left = rect.right + scrollX - this.ICON_SIZE - this.INSET - rightChrome;
     const top = rect.top + scrollY + (rect.height - this.ICON_SIZE) / 2;
 
     return { top, left, visible: true };
@@ -253,9 +276,17 @@ class PositionEngine {
     const style = window.getComputedStyle(input);
     const fontSize = parseFloat(style.fontSize) || 14;
     const fieldWidth = input.getBoundingClientRect().width;
+    const paddingLeft = parseFloat(style.paddingLeft) || 0;
+    const paddingRight = parseFloat(style.paddingRight) || 0;
+    const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+    const borderRight = parseFloat(style.borderRightWidth) || 0;
+    const innerWidth = Math.max(
+      0,
+      fieldWidth - paddingLeft - paddingRight - borderLeft - borderRight
+    );
     const approxCharWidth = fontSize * 0.6;
     const maxCharsBeforeOverlap = Math.floor(
-      (fieldWidth - this.ICON_SIZE - this.INSET * 2) / approxCharWidth
+      (innerWidth - this.ICON_SIZE - this.INSET * 2) / approxCharWidth
     );
 
     return input.value.length > maxCharsBeforeOverlap;
@@ -305,24 +336,48 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
   private _onClickAction: ((e: MouseEvent) => void) | null = null;
   private _onKeyDownAction: ((e: KeyboardEvent) => void) | null = null;
   private _onMouseEnter: () => void;
+  private _onMouseLeave: () => void;
   private _onFocus: () => void;
+  private _onBlur: () => void;
 
   // ── Bound methods ────────────────────────────────────────
   private _onScroll: () => void;
+  private _onResize: () => void;
   private _onInputChange: () => void;
+  private _onDocKeyDown: (e: KeyboardEvent) => void;
 
   constructor() {
     super();
     // Closed Shadow DOM prevents host-page scripts from mutating internal DOM/listeners.
     this.root = this.attachShadow({ mode: 'closed' });
-    this._onMouseEnter = () => this.positionTooltip();
-    this._onFocus = () => this.positionTooltip();
-    this.addEventListener('mouseenter', this._onMouseEnter);
-    this.addEventListener('focus', this._onFocus);
+    this._onMouseEnter = () => {
+      this.tooltipEl?.classList.remove('gl-tooltip-dismissed');
+      this.positionTooltip();
+    };
+    this._onMouseLeave = () => {
+      this.tooltipEl?.classList.remove('gl-tooltip-dismissed');
+    };
+    this._onFocus = () => {
+      this.tooltipEl?.classList.remove('gl-tooltip-dismissed');
+      this.positionTooltip();
+    };
+    this._onBlur = () => {
+      this.tooltipEl?.classList.remove('gl-tooltip-dismissed');
+    };
 
     // Pre-bind for efficient listener add/remove
     this._onScroll = this.schedulePositionUpdateThrottled.bind(this);
+    this._onResize = this.schedulePositionUpdateThrottled.bind(this);
     this._onInputChange = this.handleInputValueChange.bind(this);
+    this._onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !this.tooltipEl) {
+        return;
+      }
+      if (!this.tooltipEl.classList.contains('gl-tooltip-dismissed') && this.isTooltipActive()) {
+        this.tooltipEl.classList.add('gl-tooltip-dismissed');
+        e.preventDefault();
+      }
+    };
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -332,6 +387,14 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
   connectedCallback(): void {
     this.render();
     this.unsubscribeTheme = initTheme(this);
+    this.removeEventListener('mouseenter', this._onMouseEnter);
+    this.removeEventListener('mouseleave', this._onMouseLeave);
+    this.removeEventListener('focus', this._onFocus);
+    this.removeEventListener('blur', this._onBlur);
+    this.addEventListener('mouseenter', this._onMouseEnter);
+    this.addEventListener('mouseleave', this._onMouseLeave);
+    this.addEventListener('focus', this._onFocus);
+    this.addEventListener('blur', this._onBlur);
 
     // Entry animation
     this.classList.add('gl-entering');
@@ -391,6 +454,16 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
       if (!e.isTrusted) {
         return;
       }
+      if (
+        e.key === 'Escape' &&
+        this.tooltipEl &&
+        !this.tooltipEl.classList.contains('gl-tooltip-dismissed')
+      ) {
+        this.tooltipEl.classList.add('gl-tooltip-dismissed');
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         if (this.currentState !== 'loading') {
@@ -425,10 +498,10 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
           const entry = entries[0];
           const visible = entry?.isIntersecting ?? true;
           if (visible) {
-            this.style.display = 'block';
+            this.style.setProperty('display', 'block', 'important');
             this.schedulePositionUpdate();
           } else {
-            this.style.display = 'none';
+            this.style.setProperty('display', 'none', 'important');
           }
         },
         { threshold: 0.1 }
@@ -466,8 +539,12 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
     // Listen for value changes to adjust opacity
     input.addEventListener('input', this._onInputChange);
 
-    // Window listeners
+    // Window & visualViewport listeners
     window.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', this._onResize, { passive: true });
+    window.visualViewport?.addEventListener('resize', this._onResize);
+    window.visualViewport?.addEventListener('scroll', this._onScroll);
+    document.addEventListener('keydown', this._onDocKeyDown);
 
     // Initial position
     this.updatePosition();
@@ -581,7 +658,11 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
   private render(): void {
     this.root.replaceChildren();
     // Apply styles via adoptedStyleSheets where possible (CSP-safe)
-    if ('adoptedStyleSheets' in document && typeof CSSStyleSheet !== 'undefined') {
+    if (
+      typeof CSSStyleSheet !== 'undefined' &&
+      'replaceSync' in CSSStyleSheet.prototype &&
+      'adoptedStyleSheets' in this.root
+    ) {
       if (!sharedStyleSheet) {
         sharedStyleSheet = new CSSStyleSheet();
         sharedStyleSheet.replaceSync(STYLES);
@@ -631,6 +712,19 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
     this.setAttribute('aria-label', getFieldTooltip(this.fieldType));
   }
 
+  private isTooltipActive(): boolean {
+    if (this.style.display === 'none') {
+      return false;
+    }
+    try {
+      return (
+        this.matches(':hover') || this.matches(':focus-visible') || document.activeElement === this
+      );
+    } catch {
+      return document.activeElement === this;
+    }
+  }
+
   private positionTooltip(): void {
     if (!this.tooltipEl) {
       return;
@@ -639,9 +733,13 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
     this.tooltipEl.style.top = '';
     this.tooltipEl.style.bottom = '';
     const rect = this.tooltipEl.getBoundingClientRect();
-    const shift = Math.max(8 - rect.left, Math.min(0, window.innerWidth - 8 - rect.right));
+    const vv = window.visualViewport;
+    const vvLeft = vv ? vv.offsetLeft : 0;
+    const vvTop = vv ? vv.offsetTop : 0;
+    const vvRight = vv ? vv.offsetLeft + vv.width : window.innerWidth;
+    const shift = Math.max(vvLeft + 8 - rect.left, Math.min(0, vvRight - 8 - rect.right));
     this.tooltipEl.style.setProperty('--gl-tooltip-shift', `${shift}px`);
-    if (rect.top < 8) {
+    if (rect.top < vvTop + 8) {
       this.tooltipEl.style.top = 'calc(100% + 8px)';
       this.tooltipEl.style.bottom = 'auto';
     }
@@ -784,13 +882,19 @@ export class GhostLabel extends HTMLElement implements GhostLabelElement {
     }
 
     this.removeEventListener('mouseenter', this._onMouseEnter);
+    this.removeEventListener('mouseleave', this._onMouseLeave);
     this.removeEventListener('focus', this._onFocus);
+    this.removeEventListener('blur', this._onBlur);
 
     if (this.inputElement) {
       this.inputElement.removeEventListener('input', this._onInputChange);
     }
 
     window.removeEventListener('scroll', this._onScroll, true);
+    window.removeEventListener('resize', this._onResize);
+    window.visualViewport?.removeEventListener('resize', this._onResize);
+    window.visualViewport?.removeEventListener('scroll', this._onScroll);
+    document.removeEventListener('keydown', this._onDocKeyDown);
 
     this.inputElement = null;
     this.container = null;

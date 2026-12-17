@@ -20,7 +20,7 @@ GitHub Actions is disabled in this repository. Releases are built and checked lo
 
    In PowerShell, use `npm.cmd` in place of `npm` if script execution is blocked.
 
-3. Inspect `dist/manifest.json` and the ZIP contents. Choose either the temporary-email-only `public` profile (`npm run build:public:zip`) or the `full` profile with optional Gmail integration (`npm run build:zip`), and verify its version, extension identity, permissions, and updater files.
+3. Inspect `dist/manifest.json` and the ZIP contents. Every release package must use the full build (`npm run build:zip`) including both temporary email and Gmail (`oauth2`, `identity`, `scripting`), and verify its version, extension identity, permissions, and updater files.
 4. On Windows, run `node scripts/check-extension-update.cjs`. Confirm the package includes `Update GhostFill.cmd` and `scripts/update-extension.ps1`.
 5. Load the extracted ZIP in a clean Chrome profile. Test address generation, form filling, inbox access, OTP filling, and verification-link opening. Test Gmail setup, sign-in, aliases, and inbox access as far as the configured OAuth client permits.
 6. Verify that the ZIP hash matches the generated `.zip.sha256` file. The [README checksum instructions](../README.md#1-get-the-extension-folder) cover Windows, macOS, and Linux.
@@ -52,6 +52,6 @@ Manual publishing does not need a paid CI runner and does not publish to the Chr
 
 ## Optional: restore automated releases
 
-If the maintainer later chooses CI/CD, follow [GitHub operations](GITHUB_OPERATIONS.md) to re-enable Actions and resolve any account billing block first. The stored Release workflow validates an immutable version tag, builds and verifies the `public`-profile package without Gmail OAuth permissions/secrets (`npm run build:public`), and uploads the checksum and package.
+If the maintainer later chooses CI/CD, follow [GitHub operations](GITHUB_OPERATIONS.md) to re-enable Actions and resolve any account billing block first. The stored Release workflow validates an immutable version tag, builds and verifies the full-profile package with both Gmail OAuth and temporary-email support (`npm run build`), and uploads the checksum and package.
 
 To retry an existing tag after Actions is available, use **Actions → Release → Run workflow** and enter that tag. Do not delete and recreate a tag to retry packaging.

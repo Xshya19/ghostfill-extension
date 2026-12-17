@@ -35,6 +35,7 @@ import React, {
   ErrorInfo,
   ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import notionLogoImg from '../../../assets/icons/notion.png';
 import qwenLogoImg from '../../../assets/icons/qwen.png';
@@ -73,14 +74,39 @@ import { createLogger } from '../../../utils/logger';
 import { safeSendMessage, safeSendTabMessage } from '../../../utils/messaging';
 import { containsRemoteEmailAssets, sanitizeEmailBody } from '../../../utils/sanitization.core';
 import { t } from '../../i18n';
-import { tweenIn, tweenOut, Button, IconButton, useSiblingIsolation } from '../../ui';
+import {
+  tweenIn,
+  tweenOut,
+  Button,
+  IconButton,
+  useSiblingIsolation,
+  type ToastTone,
+} from '../../ui';
 import { useStorageSubscription } from '../hooks';
 import { GmailLogo } from './ProviderLogos';
 
-const ghostLogoImg =
-  typeof chrome !== 'undefined' && chrome.runtime?.getURL
-    ? chrome.runtime.getURL('assets/icons/icon128.png')
-    : 'assets/icons/icon128.png';
+const getExtensionAssetUrl = (path: string): string => {
+  if (typeof chrome !== 'undefined' && typeof chrome.runtime?.getURL === 'function') {
+    const resolved = chrome.runtime.getURL(path);
+    if (resolved) {
+      return resolved;
+    }
+  }
+  return path;
+};
+
+function useModalPortalTarget(isOpen: boolean): HTMLElement | null {
+  const [target, setTarget] = useState<HTMLElement | null>(() =>
+    typeof document !== 'undefined' ? document.getElementById('gf-modal-root') : null
+  );
+
+  useEffect(() => {
+    const next = typeof document !== 'undefined' ? document.getElementById('gf-modal-root') : null;
+    setTarget((prev) => (prev === next ? prev : next));
+  }, [isOpen]);
+
+  return target;
+}
 
 export { getSenderSource } from '../../../utils/emailIdentity';
 
@@ -126,7 +152,7 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
   if (isReal && !gmailConnected) {
     return (
       <div className="hub-gmail-not-connected">
-        <GmailLogo size={44} className="hub-gmail-logo-img" />
+        <GmailLogo size={44} className="hub-gmail-logo-img" aria-hidden="true" />
         <span className="hub-gmail-title">{t('connectGmail')}</span>
         <span className="hub-gmail-desc">{t('connectGmailDescription')}</span>
         <button
@@ -136,11 +162,19 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
           }}
           className="hub-gmail-connect-btn"
           disabled={gmailSigningIn}
+          aria-busy={gmailSigningIn}
         >
           {gmailSigningIn ? (
-            <span>
-              <RefreshCw size={14} className="spin" /> {t('connecting')}
-            </span>
+            <>
+              <span
+                className="spin"
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                aria-hidden="true"
+              >
+                <RefreshCw size={14} />
+              </span>
+              <span>{t('connecting')}</span>
+            </>
           ) : (
             <span>{t('connectGmail')}</span>
           )}
@@ -159,8 +193,12 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
 
   return (
     <div className="identity-row">
-      <div className="identity-icon">
-        {isReal ? <GmailLogo size={18} /> : <Mail size={18} className="icon-premium" />}
+      <div className="identity-icon" aria-hidden="true">
+        {isReal ? (
+          <GmailLogo size={18} aria-hidden="true" />
+        ) : (
+          <Mail size={18} className="icon-premium" aria-hidden="true" />
+        )}
       </div>
       <div className="identity-content">
         <div className="identity-label-group">
@@ -231,7 +269,11 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
           title={t('copyEmailTooltip')}
           aria-label={t('copyEmailAddressToClipboard')}
         >
-          {emailCopied ? <Check size={14} /> : <Copy size={14} />}
+          {emailCopied ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <Copy size={14} aria-hidden="true" />
+          )}
         </button>
         {!isReal && (
           <button
@@ -253,7 +295,7 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
                 : t('generateDisposableEmail')
             }
           >
-            <RefreshCw size={14} className={isGeneratingEmail ? 'spin' : ''} />
+            <RefreshCw size={14} className={isGeneratingEmail ? 'spin' : ''} aria-hidden="true" />
           </button>
         )}
         {isReal && currentDisconnectHandler && (
@@ -264,7 +306,7 @@ const AccountCardComponent: React.FC<AccountCardProps> = ({
             title={t('disconnectAccount')}
             aria-label={t('disconnectEmailAccount')}
           >
-            <LogOut size={14} />
+            <LogOut size={14} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -287,14 +329,14 @@ const _formatHistoryDate = (ts: number): string => {
 interface HistoryTabProps {
   history: AliasHistoryItem[];
   onClear: () => void;
-  onToast: (m: string) => void;
+  onToast: (m: string, tone?: ToastTone) => void;
 }
 
 const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) => (
   <div className="inbox-section" role="region" aria-label={t('aliasTracker')}>
     <div className="inbox-header-row">
       <div className="inbox-title-group">
-        <Shield size={14} />
+        <Shield size={14} aria-hidden="true" />
         <span role="heading" aria-level={2}>
           {t('aliasTracker')}
         </span>
@@ -310,7 +352,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
     <div className="hub-inbox-scroll">
       {history.length === 0 ? (
         <div className="hub-empty-state">
-          <Shield size={16} strokeWidth={1.5} color="var(--gf-primary)" />
+          <Shield size={16} strokeWidth={1.5} color="var(--gf-primary)" aria-hidden="true" />
           <span>{t('noAliasesTrackedYetPeriod')}</span>
         </div>
       ) : (
@@ -324,7 +366,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
                   <span className="alias-history-type-badge">{item.type}</span>
                 </span>
                 <span className="inbox-item-date">
-                  <Clock size={10} />
+                  <Clock size={10} aria-hidden="true" />
                   {_formatHistoryDate(item.createdAt)}
                 </span>
               </div>
@@ -338,12 +380,12 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
               aria-label={t('copyAliasInterpolated', [item.alias])}
               onClick={() =>
                 void copyToClipboard(item.alias).then((ok) =>
-                  onToast(ok ? t('copiedShort') : t('genericFailed'))
+                  onToast(ok ? t('copiedShort') : t('genericFailed'), ok ? 'success' : 'danger')
                 )
               }
               title={t('copyAlias')}
             >
-              <Copy size={14} />
+              <Copy size={14} aria-hidden="true" />
             </button>
           </div>
         ))
@@ -386,7 +428,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
     <div className="inbox-section" role="region" aria-label={t('recentInbox')}>
       <div className="inbox-header-row">
         <div className="inbox-title-group">
-          <Inbox size={14} />
+          <Inbox size={14} aria-hidden="true" />
           <span role="heading" aria-level={2}>
             {t('recentInbox')}
           </span>
@@ -401,7 +443,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
             aria-busy={loading}
             aria-label={t('refreshInbox')}
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <RefreshCw size={14} className={loading ? 'spin' : ''} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -411,7 +453,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
           className="hub-empty-state"
           style={{ flexDirection: 'column', textAlign: 'center', marginTop: 8 }}
         >
-          <Inbox size={22} color="var(--gf-primary)" />
+          <Inbox size={22} color="var(--gf-primary)" aria-hidden="true" />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span style={{ fontWeight: 600, color: 'var(--gf-ink)', fontSize: '12px' }}>
               {t('inboxNeedsGoogleSignIn')}
@@ -434,7 +476,11 @@ const InboxTab: React.FC<InboxTabProps> = ({
               marginTop: 8,
             }}
           >
-            {signingIn ? <RefreshCw size={13} className="spin" /> : <LogIn size={13} />}
+            {signingIn ? (
+              <RefreshCw size={13} className="spin" aria-hidden="true" />
+            ) : (
+              <LogIn size={13} aria-hidden="true" />
+            )}
             <span>{signingIn ? t('connecting') : t('useGoogleSignIn')}</span>
           </button>
         </div>
@@ -446,21 +492,27 @@ const InboxTab: React.FC<InboxTabProps> = ({
           role="alert"
           style={{ marginTop: 8 }}
         >
-          <AlertCircle size={16} strokeWidth={1.7} color="var(--gf-coral)" />
+          <AlertCircle size={16} strokeWidth={1.7} color="var(--gf-coral)" aria-hidden="true" />
           <span className="hub-empty-text">{error}</span>
         </div>
       )}
 
       {showLoading && (
         <div className="hub-empty-state" style={{ marginTop: 8 }}>
-          <RefreshCw size={16} strokeWidth={1.5} className="spin" color="var(--gf-primary)" />
+          <RefreshCw
+            size={16}
+            strokeWidth={1.5}
+            className="spin"
+            color="var(--gf-primary)"
+            aria-hidden="true"
+          />
           <span>{t('syncingGmailEllipsis')}</span>
         </div>
       )}
 
       {showEmpty && (
         <div className="hub-empty-state" style={{ marginTop: 8 }}>
-          <Inbox size={16} strokeWidth={1.5} color="var(--gf-primary)" />
+          <Inbox size={16} strokeWidth={1.5} color="var(--gf-primary)" aria-hidden="true" />
           <span>{t('allCaughtUpNoRecentEmails')}</span>
         </div>
       )}
@@ -495,7 +547,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
                   <span className="inbox-item-header">
                     <span className="inbox-item-from truncate">{senderLabel}</span>
                     <span className="inbox-item-date">
-                      <Clock size={10} />
+                      <Clock size={10} aria-hidden="true" />
                       {msg.dateFormatted || formatInboxRelativeDate(new Date(msg.date).getTime())}
                     </span>
                   </span>
@@ -627,6 +679,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const wasOpenRef = useRef<boolean>(false);
   const titleId = useId();
   const descId = useId();
+  const portalTarget = useModalPortalTarget(isOpen);
   useSiblingIsolation(isOpen, overlayRef);
 
   // Track open/close transitions to restore focus ONLY when the modal closes
@@ -709,7 +762,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     };
   }, [isOpen]);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -751,6 +804,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       )}
     </AnimatePresence>
   );
+
+  return portalTarget ? createPortal(modalContent, portalTarget) : modalContent;
 };
 
 // --- CountdownTimer.tsx ---
@@ -952,11 +1007,72 @@ export interface EmailViewerModalProps {
   error?: string | null;
   /** Disable the "Copy OTP" / "Open link" buttons (e.g. while loading). */
   onClose: () => void;
-  onToast?: (msg: string) => void;
+  onToast?: (msg: string, tone?: ToastTone) => void;
 }
 
 const MAX_BODY_CHARS = 18_000;
 const MAX_RENDERABLE_HTML_CHARS = 300_000;
+const REMOTE_ABSOLUTE_ASSET_URL_RE = /https?:\/\//i;
+const REMOTE_PROTOCOL_RELATIVE_ASSET_URL_RE = /(?:^|,\s*)\/\//i;
+
+const hasRemoteAssetUrl = (value: string): boolean =>
+  REMOTE_ABSOLUTE_ASSET_URL_RE.test(value) ||
+  REMOTE_PROTOCOL_RELATIVE_ASSET_URL_RE.test(value.trim());
+
+const scrubRemoteCssUrls = (css: string): string =>
+  css
+    .replace(/@import\s+(?:url\()?\s*(['"]?)(?:https?:)?\/\/[^;)'"\s]+\1\s*\)?\s*;?/gi, '')
+    .replace(/url\(\s*(['"]?)(?:https?:)?\/\/[^)'"\s]+\1\s*\)/gi, 'none');
+
+const getSafeHostname = (rawUrl: string | null | undefined): string => {
+  if (!rawUrl) {
+    return '';
+  }
+  try {
+    return new URL(rawUrl).hostname;
+  } catch {
+    return '';
+  }
+};
+
+const BLOCK_TEXT_TAGS = new Set([
+  'P',
+  'DIV',
+  'BR',
+  'LI',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'TR',
+  'BLOCKQUOTE',
+]);
+const DOUBLE_BREAK_TEXT_TAGS = new Set([
+  'P',
+  'DIV',
+  'LI',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'TR',
+  'BLOCKQUOTE',
+]);
+const SKIPPED_TEXT_TAGS = new Set([
+  'SCRIPT',
+  'STYLE',
+  'NOSCRIPT',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'LINK',
+  'META',
+]);
+
 // MIME bodies often contain whitespace-only spacer lines from email tables.
 // Keep paragraph breaks and meaningful indentation without reproducing those gaps.
 const normalizePlainText = (text: string): string =>
@@ -966,6 +1082,42 @@ const normalizePlainText = (text: string): string =>
     .replace(/^[\t ]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+const extractPlainTextFromElement = (root: Element | null): string => {
+  if (!root) {
+    return '';
+  }
+  const parts: string[] = [];
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.textContent) {
+        parts.push(node.textContent);
+      }
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return;
+    }
+    const tag = node.nodeName;
+    if (SKIPPED_TEXT_TAGS.has(tag)) {
+      return;
+    }
+    if (BLOCK_TEXT_TAGS.has(tag)) {
+      parts.push('\n');
+    } else if (tag === 'TD') {
+      parts.push('\t');
+    }
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      visit(child);
+    }
+    if (DOUBLE_BREAK_TEXT_TAGS.has(tag)) {
+      parts.push('\n');
+    }
+  };
+  visit(root);
+  return normalizePlainText(parts.join(''));
+};
+
 const EMAIL_MARKUP_RE =
   /<\/?(?:html|body|head|meta|title|table|thead|tbody|tfoot|tr|td|th|div|p|br|a|img|picture|source|h[1-6]|ul|ol|li|center|section|article|header|footer|span|strong|em|b|i|u|blockquote|pre|code|hr|font|small|mark|figure|figcaption|style)\b[^>]*>/i;
 
@@ -1085,6 +1237,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
 }) => {
   const isOpen = Boolean(message);
   const subjectId = useId();
+  const portalTarget = useModalPortalTarget(isOpen);
   const [bodyExpanded, setBodyExpanded] = useState(false);
   const [copiedOtp, setCopiedOtp] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
@@ -1315,15 +1468,91 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
   // Some providers always include an `htmlBody` key, even when its value is
   // plain text. Select the first body that actually contains email markup;
   // otherwise the plain-text reader is the reliable fallback.
-  const rawHtml =
+  const rawHtml = useMemo(
+    () =>
+      [message?.htmlBody, message?.body, message?.textBody]
+        .map((candidate) => contentToString(candidate ?? ''))
+        .find((candidate) => EMAIL_MARKUP_RE.test(candidate)) || '',
     [message?.htmlBody, message?.body, message?.textBody]
-      .map((candidate) => contentToString(candidate ?? ''))
-      .find((candidate) => EMAIL_MARKUP_RE.test(candidate)) || '';
-  const hasHtml = Boolean(rawHtml);
-  const remoteAssetsBlocked = useMemo(
-    () => containsRemoteEmailAssets(rawHtml.slice(0, MAX_RENDERABLE_HTML_CHARS)),
-    [rawHtml]
   );
+  const hasHtml = Boolean(rawHtml);
+
+  // Coalesce HTML sanitization, remote-asset scrubbing, link hardening, and
+  // plain-text extraction into a single memoized DOMParser pass.
+  const parsedEmailHtml = useMemo(() => {
+    if (!hasHtml || !rawHtml) {
+      return { sanitizedHtml: '', plainText: '', remoteAssetsBlocked: false };
+    }
+    const clippedHtml = rawHtml.slice(0, MAX_RENDERABLE_HTML_CHARS);
+    const purified = sanitizeEmailBody(clippedHtml, undefined, {
+      allowStyleTag: true,
+      allowRemoteImages: true,
+    });
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(purified, 'text/html');
+        let blocked = false;
+        const assetAttributes = ['src', 'srcset', 'background'] as const;
+
+        for (const element of Array.from(doc.querySelectorAll<HTMLElement>('*'))) {
+          for (const attribute of assetAttributes) {
+            const value = element.getAttribute(attribute);
+            if (value && hasRemoteAssetUrl(value)) {
+              blocked = true;
+              element.removeAttribute(attribute);
+            }
+          }
+
+          const inlineStyle = element.getAttribute('style');
+          if (inlineStyle) {
+            const scrubbedRaw = scrubRemoteCssUrls(inlineStyle);
+            if (scrubbedRaw !== inlineStyle) {
+              blocked = true;
+            }
+            const scrubbedTrimmed = scrubbedRaw.trim();
+            if (scrubbedTrimmed !== inlineStyle.trim()) {
+              if (scrubbedTrimmed) {
+                element.setAttribute('style', scrubbedTrimmed);
+              } else {
+                element.removeAttribute('style');
+              }
+            }
+          }
+
+          if (element.tagName === 'A') {
+            element.setAttribute('target', '_blank');
+            element.setAttribute('rel', 'noopener noreferrer');
+          }
+        }
+
+        for (const styleElement of Array.from(doc.querySelectorAll('style'))) {
+          const css = styleElement.textContent ?? '';
+          const scrubbed = scrubRemoteCssUrls(css);
+          if (scrubbed !== css) {
+            blocked = true;
+            styleElement.textContent = scrubbed;
+          }
+        }
+
+        const plainText = extractPlainTextFromElement(doc.body).slice(0, MAX_BODY_CHARS);
+        return {
+          sanitizedHtml: doc.documentElement.outerHTML,
+          plainText,
+          remoteAssetsBlocked: blocked,
+        };
+      } catch {
+        // Fall through to string-safe sanitizer below.
+      }
+    }
+
+    return {
+      sanitizedHtml: sanitizeEmailBody(clippedHtml, undefined, { allowStyleTag: true }),
+      plainText: stripHtml(clippedHtml.slice(0, MAX_BODY_CHARS)),
+      remoteAssetsBlocked: containsRemoteEmailAssets(clippedHtml),
+    };
+  }, [hasHtml, rawHtml]);
+
+  const { sanitizedHtml, remoteAssetsBlocked } = parsedEmailHtml;
 
   const [viewMode, setViewMode] = useState<'html' | 'text'>('text');
 
@@ -1334,7 +1563,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
       setCopiedOtp(false);
       setCopiedText(false);
     }
-  }, [isOpen, messageKey, hasHtml]);
+  }, [isOpen, messageKey]);
 
   // ESC closes; Tab is trapped inside the dialog; focus enters on open and
   // returns to the opener on close (WCAG 2.4.3 / 2.1.2).
@@ -1402,15 +1631,6 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
   const avatarSource = getSenderSource(message?.fromName, message?.from || sender);
   const dateText = message ? formatDate(message) : '';
   const compactDateText = message ? formatCompactDate(message) : '';
-
-  const sanitizedHtml = useMemo(() => {
-    if (!hasHtml || !rawHtml) {
-      return '';
-    }
-    return sanitizeEmailBody(rawHtml.slice(0, MAX_RENDERABLE_HTML_CHARS), undefined, {
-      allowStyleTag: true,
-    });
-  }, [hasHtml, rawHtml]);
 
   const iframeSrcDoc = useMemo(() => {
     const htmlString = contentToString(sanitizedHtml);
@@ -1587,15 +1807,16 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     const preferredText = contentToString(message?.textBody ?? '');
     if (preferredText) {
       const text = normalizePlainText(
-        EMAIL_MARKUP_RE.test(preferredText) ? stripHtml(preferredText) : preferredText
+        EMAIL_MARKUP_RE.test(preferredText)
+          ? preferredText === rawHtml
+            ? parsedEmailHtml.plainText
+            : stripHtml(preferredText)
+          : preferredText
       ).slice(0, MAX_BODY_CHARS);
       // Some providers supply only the code in textBody. Recover the readable
       // message from HTML only when its visible verification code agrees.
       if (rawHtml && /^\d{4,8}$/.test(text)) {
-        const htmlText = stripHtml(rawHtml.slice(0, MAX_RENDERABLE_HTML_CHARS)).slice(
-          0,
-          MAX_BODY_CHARS
-        );
+        const htmlText = parsedEmailHtml.plainText;
         const htmlCode =
           extractExplicitVerificationCode(htmlText) || /^\s*(\d{4,8})\s*$/m.exec(htmlText)?.[1];
         if (htmlCode === text) {
@@ -1607,8 +1828,8 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     if (message?.body && !/<[a-z][\s\S]*>/i.test(message.body)) {
       return normalizePlainText(contentToString(message.body)).slice(0, MAX_BODY_CHARS);
     }
-    return rawHtml ? stripHtml(rawHtml.slice(0, MAX_BODY_CHARS)) : '';
-  }, [message, rawHtml]);
+    return rawHtml ? parsedEmailHtml.plainText : '';
+  }, [message, rawHtml, parsedEmailHtml.plainText]);
 
   const isLong = plainTextBody.length > 1200;
   const snippet = contentToString(message?.snippet ?? '');
@@ -1631,10 +1852,22 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     if (codeMatch?.[1]) {
       otp = codeMatch[1];
     }
+    const safeUrlHref = (rawUrl: string): string | null => {
+      try {
+        return new URL(rawUrl).href;
+      } catch {
+        return null;
+      }
+    };
     const candidates = extractUrls(`${rawHtml}\n${text}\n${message?.link || ''}`);
-    const backendLink = message?.link && isWebUrl(message.link) ? new URL(message.link).href : null;
+    const backendLink = message?.link && isWebUrl(message.link) ? safeUrlHref(message.link) : null;
     const link =
-      candidates.find((url) => new URL(url).href === backendLink) || candidates[0] || null;
+      candidates.find((url) => {
+        const href = safeUrlHref(url);
+        return href !== null && href === backendLink;
+      }) ||
+      candidates[0] ||
+      null;
     return { otp, link };
   }, [plainTextBody, snippet, rawHtml, message?.link]);
 
@@ -1643,13 +1876,14 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     message?.otp && !isSubjectDomainToken(message.otp, message.subject || '') ? message.otp : null;
   const effectiveOtp = explicitCode || backendCode || fallbackDetection.otp || null;
   const effectiveLink = fallbackDetection.link;
+  const effectiveLinkHost = getSafeHostname(effectiveLink);
 
   const handleCopyBody = async () => {
     const textToCopy = plainTextBody || snippet || rawHtml;
     try {
       const ok = await copyToClipboard(textToCopy);
       if (!ok) {
-        onToast?.('Failed to copy');
+        onToast?.(t('copyFailed'), 'danger');
         return;
       }
       setCopiedText(true);
@@ -1657,9 +1891,9 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
         clearTimeout(copiedTextTimerRef.current);
       }
       copiedTextTimerRef.current = setTimeout(() => setCopiedText(false), 2000);
-      onToast?.('Email content copied');
+      onToast?.(t('emailContentCopied'), 'success');
     } catch {
-      onToast?.('Failed to copy');
+      onToast?.(t('copyFailed'), 'danger');
     }
   };
 
@@ -1670,7 +1904,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     try {
       const ok = await copyToClipboard(effectiveOtp);
       if (!ok) {
-        onToast?.('Failed to copy');
+        onToast?.(t('copyFailed'), 'danger');
         return;
       }
       setCopiedOtp(true);
@@ -1678,21 +1912,23 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
         clearTimeout(copiedOtpTimerRef.current);
       }
       copiedOtpTimerRef.current = setTimeout(() => setCopiedOtp(false), 2000);
-      onToast?.('Verification code copied');
+      onToast?.(t('verificationCodeCopied'), 'success');
     } catch {
-      onToast?.('Failed to copy');
+      onToast?.(t('copyFailed'), 'danger');
     }
   };
 
   const handleOpenEffectiveLink = () => {
     if (effectiveLink && openUrlInTab(effectiveLink)) {
-      onToast?.('Opening activation link…');
+      onToast?.(t('openingActivationLinkEllipsis'), 'info');
     } else {
-      onToast?.('Could not open the activation link.');
+      onToast?.(t('couldNotOpenActivationLink'), 'danger');
     }
   };
 
-  return (
+  const subjectText = message?.subject?.trim() || t('noSubject');
+
+  const viewerModalContent = (
     <AnimatePresence>
       {message && (
         <motion.div
@@ -1725,13 +1961,14 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                     className="email-viewer-avatar"
                   />
                   <div className="alias-message-modal-titles">
-                    <div
+                    <h2
                       id={subjectId}
                       className="alias-message-modal-title"
-                      title={message.subject || '(No subject)'}
+                      style={{ margin: 0 }}
+                      title={subjectText}
                     >
-                      {message.subject || '(No subject)'}
-                    </div>
+                      {subjectText}
+                    </h2>
                     <div className="alias-message-modal-meta">
                       {sender && (
                         <span
@@ -1753,10 +1990,10 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                   type="button"
                   className="alias-message-modal-close"
                   onClick={onClose}
-                  aria-label="Close message"
-                  title="Close message"
+                  aria-label={t('closeMessage')}
+                  title={t('closeMessage')}
                 >
-                  <X size={17} />
+                  <X size={17} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1770,8 +2007,8 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
             <div ref={modalBodyRef} className="alias-message-modal-body">
               {loading ? (
                 <div className="alias-inbox-loading">
-                  <RefreshCw size={20} className="spin" />
-                  <span>Loading message…</span>
+                  <RefreshCw size={20} className="spin" aria-hidden="true" />
+                  <span>{t('loadingMessageEllipsis')}</span>
                 </div>
               ) : (
                 <>
@@ -1780,8 +2017,8 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                     <div className="email-hero-otp-banner">
                       <div className="email-hero-otp-info">
                         <div className="email-hero-otp-label">
-                          <Zap size={12} />
-                          <span>Verification code</span>
+                          <Zap size={12} aria-hidden="true" />
+                          <span>{t('passcodeSync')}</span>
                         </div>
                         <div className="email-hero-otp-code">{effectiveOtp}</div>
                       </div>
@@ -1793,16 +2030,20 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                       type="button"
                       className="email-hero-link-banner"
                       onClick={handleOpenEffectiveLink}
-                      aria-label={`Open verification link on ${new URL(effectiveLink).hostname}`}
+                      aria-label={
+                        effectiveLinkHost
+                          ? t('openVerificationLinkOnHost', [effectiveLinkHost])
+                          : t('openVerificationLinkAriaLabel')
+                      }
                       title={effectiveLink}
                     >
                       <div className="email-hero-link-info">
                         <div className="email-hero-link-label">
-                          <Link2 size={12} />
-                          <span>Open verification link</span>
+                          <Link2 size={12} aria-hidden="true" />
+                          <span>{t('openVerificationLinkAriaLabel')}</span>
                         </div>
                         <div className="email-hero-link-url truncate" title={effectiveLink}>
-                          {new URL(effectiveLink).hostname}
+                          {effectiveLinkHost || effectiveLink}
                         </div>
                       </div>
                       <ChevronRight size={16} aria-hidden="true" />
@@ -1813,7 +2054,9 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                     <div ref={htmlContainerRef} className="alias-message-modal-html-container">
                       <iframe
                         ref={iframeRef}
-                        title={message.subject || 'Email content'}
+                        /* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keeps the sandboxed email preview reachable inside the modal focus trap */
+                        tabIndex={0}
+                        title={message.subject?.trim() || t('emailContentTitle')}
                         className="email-html-iframe"
                         sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin"
                         referrerPolicy="no-referrer"
@@ -1831,17 +2074,18 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                             : 'alias-message-modal-content email-viewer-text-body'
                         }
                       >
-                        {plainTextBody || snippet || 'No content available.'}
+                        {plainTextBody || snippet || t('noContentAvailable')}
                       </pre>
                       {isLong && (
                         <button
                           type="button"
                           className="email-viewer-expand-btn"
+                          aria-expanded={bodyExpanded}
                           onClick={() => setBodyExpanded((b) => !b)}
                         >
                           {bodyExpanded
-                            ? 'Show less'
-                            : `Show full message (${plainTextBody.length} chars)`}
+                            ? t('showLess')
+                            : t('showFullMessageChars', [String(plainTextBody.length)])}
                         </button>
                       )}
                     </>
@@ -1849,7 +2093,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                   {viewMode === 'html' && remoteAssetsBlocked && (
                     <div className="email-privacy-notice">
                       <ShieldCheck size={13} aria-hidden="true" />
-                      <span>Remote images blocked for privacy</span>
+                      <span>{t('remoteImagesBlockedPrivacy')}</span>
                     </div>
                   )}
                 </>
@@ -1861,26 +2105,26 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                 <div
                   className="alias-message-modal-view-toggle"
                   role="group"
-                  aria-label="Email format"
+                  aria-label={t('emailFormat')}
                   data-view-mode={viewMode}
                 >
                   <button
                     type="button"
                     className={`alias-view-toggle-btn ${viewMode === 'html' ? 'alias-view-toggle-btn--active' : ''}`}
                     onClick={() => setViewMode('html')}
-                    title="View formatted email"
+                    title={t('viewFormattedEmail')}
                     aria-pressed={viewMode === 'html'}
                   >
-                    <span>Formatted</span>
+                    <span>{t('formattedLabel')}</span>
                   </button>
                   <button
                     type="button"
                     className={`alias-view-toggle-btn ${viewMode === 'text' ? 'alias-view-toggle-btn--active' : ''}`}
                     onClick={() => setViewMode('text')}
-                    title="View plain text"
+                    title={t('viewPlainText')}
                     aria-pressed={viewMode === 'text'}
                   >
-                    <span>Text</span>
+                    <span>{t('textLabel')}</span>
                   </button>
                 </div>
               )}
@@ -1889,12 +2133,16 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                 className={`alias-message-action-btn alias-message-action-btn--copy-message ${effectiveOtp || effectiveLink ? 'alias-message-action-btn--icon' : 'alias-message-action-btn--primary'}`}
                 onClick={() => void handleCopyBody()}
                 disabled={loading || !(plainTextBody || snippet || rawHtml)}
-                aria-label={copiedText ? 'Message copied' : 'Copy message text'}
-                title={copiedText ? 'Message copied' : 'Copy message text'}
+                aria-label={copiedText ? t('messageCopied') : t('copyMessageText')}
+                title={copiedText ? t('messageCopied') : t('copyMessageText')}
               >
-                {copiedText ? <Check size={15} /> : <Copy size={15} />}
+                {copiedText ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : (
+                  <Copy size={15} aria-hidden="true" />
+                )}
                 {!effectiveOtp && !effectiveLink && (
-                  <span>{copiedText ? 'Copied' : 'Copy message'}</span>
+                  <span>{copiedText ? t('copiedShort') : t('copyMessage')}</span>
                 )}
               </button>
               {effectiveLink && !effectiveOtp && (
@@ -1904,8 +2152,8 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                   onClick={handleOpenEffectiveLink}
                   disabled={loading}
                 >
-                  <Link2 size={15} />
-                  <span>Open link</span>
+                  <Link2 size={15} aria-hidden="true" />
+                  <span>{t('openLink')}</span>
                 </button>
               )}
               {effectiveOtp && (
@@ -1914,11 +2162,19 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                   className="alias-message-action-btn alias-message-action-btn--copy-code alias-message-action-btn--primary"
                   onClick={() => void handleCopyOtp()}
                   disabled={loading}
-                  aria-label={copiedOtp ? 'Code copied' : `Copy verification code ${effectiveOtp}`}
-                  title={`Copy verification code ${effectiveOtp}`}
+                  aria-label={
+                    copiedOtp ? t('codeCopiedShort') : t('copyVerificationCode', [effectiveOtp])
+                  }
+                  title={t('copyVerificationCode', [effectiveOtp])}
                 >
-                  {copiedOtp ? <Check size={15} /> : <Copy size={15} />}
-                  <span>{copiedOtp ? 'Code copied' : `Copy ${effectiveOtp}`}</span>
+                  {copiedOtp ? (
+                    <Check size={15} aria-hidden="true" />
+                  ) : (
+                    <Copy size={15} aria-hidden="true" />
+                  )}
+                  <span>
+                    {copiedOtp ? t('codeCopiedShort') : t('copyCodeValue', [effectiveOtp])}
+                  </span>
                 </button>
               )}
             </div>
@@ -1927,6 +2183,8 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
       )}
     </AnimatePresence>
   );
+
+  return portalTarget ? createPortal(viewerModalContent, portalTarget) : viewerModalContent;
 };
 
 // --- ErrorBoundary.tsx ---
@@ -2047,6 +2305,8 @@ interface GhostLogoProps {
  * Public API (size, className) is unchanged — call sites do not need edits.
  */
 const GhostLogo: React.FC<GhostLogoProps> = React.memo(({ size = 24, className = '' }) => {
+  const iconUrl = getExtensionAssetUrl('assets/icons/icon128.png');
+  const gifUrl = getExtensionAssetUrl('assets/icons/ghost-logo.gif');
   return (
     <div
       className={`ghost-logo-container ${className}`}
@@ -2057,14 +2317,17 @@ const GhostLogo: React.FC<GhostLogoProps> = React.memo(({ size = 24, className =
         flexShrink: 0,
       }}
     >
-      <img
-        src={ghostLogoImg}
-        width={size}
-        height={size}
-        alt="GhostFill Logo"
-        className={`ghost-logo-img ${className}`}
-        style={{ objectFit: 'contain' }}
-      />
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet={iconUrl} />
+        <img
+          src={gifUrl}
+          width={size}
+          height={size}
+          alt="GhostFill Logo"
+          className={`ghost-logo-img ${className}`}
+          style={{ objectFit: 'contain' }}
+        />
+      </picture>
     </div>
   );
 });
@@ -2092,10 +2355,10 @@ const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings, onOpenHelp }
       </div>
       <div className="header-actions">
         <IconButton label={t('openHelpCenter')} title={t('helpCenterTitle')} onClick={onOpenHelp}>
-          <HelpCircle size={18} strokeWidth={2} />
+          <HelpCircle size={18} strokeWidth={2} aria-hidden="true" />
         </IconButton>
         <IconButton label={t('openSettings')} title={t('settingsTitle')} onClick={onOpenSettings}>
-          <Settings size={18} strokeWidth={2.2} />
+          <Settings size={18} strokeWidth={2.2} aria-hidden="true" />
         </IconButton>
       </div>
     </header>
@@ -2121,6 +2384,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const portalTarget = useModalPortalTarget(open);
   useSiblingIsolation(open, overlayRef);
 
   useEffect(() => {
@@ -2168,7 +2432,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open]);
 
-  return (
+  const helpModalContent = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -2202,6 +2466,8 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
       )}
     </AnimatePresence>
   );
+
+  return portalTarget ? createPortal(helpModalContent, portalTarget) : helpModalContent;
 };
 
 export { HelpModal as HelpModal };
@@ -2266,10 +2532,8 @@ const InboxListComponent: React.FC<InboxListProps> = ({
 
   const canOpenInbox = preferredEmailType === 'disposable' && inboxCount > 0;
   // Real providers have no 'email' detail view — their manager lives in the
-  // aliases view. Without this button that view is unreachable from the Hub
-  // (row taps open the viewer directly).
-  const canOpenAliases = preferredEmailType !== 'disposable';
-  const canRefreshGmail = preferredEmailType === 'gmail' && gmailConnected && !gmailIsManual;
+  // aliases view. Keep one single "View all" header action across both modes.
+  const canOpenAliases = preferredEmailType !== 'disposable' && gmailConnected;
 
   return (
     <div
@@ -2290,17 +2554,6 @@ const InboxListComponent: React.FC<InboxListProps> = ({
             </span>
           )}
         </div>
-        {canRefreshGmail && (
-          <button
-            type="button"
-            className="view-all-btn"
-            onClick={() => void onFetchGmailInbox()}
-            disabled={gmailInboxLoading}
-            aria-label={gmailInboxLoading ? t('refreshingGmailInbox') : t('refreshGmailInbox')}
-          >
-            {gmailInboxLoading ? t('refreshingEllipsis') : t('refresh')}
-          </button>
-        )}
         {canOpenInbox && (
           <button
             type="button"
@@ -2309,25 +2562,27 @@ const InboxListComponent: React.FC<InboxListProps> = ({
             aria-label={t('viewFullInbox')}
           >
             {t('inboxViewAll')}
-            <ChevronRight size={15} />
+            <ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
         {canOpenAliases && (
           <button
             type="button"
             className="view-all-btn"
-            onClick={() => onNavigate('aliases')}
+            onClick={() =>
+              onNavigate('aliases', { aliasTab: gmailIsManual ? 'generator' : 'inbox' })
+            }
             aria-label={t('openAliasManager')}
           >
-            {t('aliasTabGenerator')}
-            <ChevronRight size={15} />
+            {t('inboxViewAll')}
+            <ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
       </div>
 
       {preferredEmailType === 'gmail' && gmailInboxError && (
         <div className="hub-empty-state hub-empty-state--action" role="alert">
-          <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-coral)" />
+          <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-coral)" aria-hidden="true" />
           <span className="hub-empty-text">{gmailInboxError}</span>
           <button
             type="button"
@@ -2343,17 +2598,23 @@ const InboxListComponent: React.FC<InboxListProps> = ({
       <div className="inbox-list">
         {preferredEmailType === 'gmail' && !gmailConnected ? (
           <div className="hub-empty-state">
-            <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-coral)" />
+            <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-coral)" aria-hidden="true" />
             <span className="hub-empty-text">{t('connectGmailSyncOtp')}</span>
           </div>
         ) : preferredEmailType === 'gmail' && gmailIsManual ? (
           <div className="hub-empty-state">
-            <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-amber)" />
+            <AlertCircle size={18} strokeWidth={1.7} color="var(--gf-amber)" aria-hidden="true" />
             <span className="hub-empty-text">{t('useGoogleSignInSync')}</span>
           </div>
         ) : preferredEmailType === 'gmail' && gmailInboxLoading && inboxCount === 0 ? (
           <div className="hub-empty-state">
-            <RefreshCw size={18} strokeWidth={1.5} className="spin" color="var(--gf-primary)" />
+            <RefreshCw
+              size={18}
+              strokeWidth={1.5}
+              className="spin"
+              color="var(--gf-primary)"
+              aria-hidden="true"
+            />
             <span>{t('syncingGmail')}</span>
           </div>
         ) : preferredEmailType === 'gmail' &&
@@ -2442,7 +2703,7 @@ const InboxListComponent: React.FC<InboxListProps> = ({
                             <span className="otp-badge-code" aria-hidden="true">
                               {emailItem.otpCode}
                             </span>
-                            <Copy size={12} />
+                            <Copy size={12} aria-hidden="true" />
                           </button>
                         )}
                         {canOpenLink && emailItem.activationLink && (
@@ -2459,7 +2720,7 @@ const InboxListComponent: React.FC<InboxListProps> = ({
                             <span className="otp-badge-code" aria-hidden="true">
                               {t('openLink')}
                             </span>
-                            <ChevronRight size={12} />
+                            <ChevronRight size={12} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -2512,19 +2773,21 @@ interface OnboardingProps {
 /** First-run welcome overlay. Extracted from App for clarity. */
 const Onboarding: React.FC<OnboardingProps> = ({ onDismiss }) => {
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const iconUrl = getExtensionAssetUrl('assets/icons/icon128.png');
+  const gifUrl = getExtensionAssetUrl('assets/icons/ghost-logo.gif');
   const features = [
     {
-      icon: <Mail size={24} color="var(--gf-primary)" />,
+      icon: <Mail size={24} color="var(--gf-primary)" aria-hidden="true" />,
       text: t('onboardingFeature1'),
       sub: t('onboardingFeature1Sub'),
     },
     {
-      icon: <Zap size={24} color="var(--gf-amber)" />,
+      icon: <Zap size={24} color="var(--gf-amber)" aria-hidden="true" />,
       text: t('onboardingFeature2'),
       sub: t('onboardingFeature2Sub'),
     },
     {
-      icon: <ShieldCheck size={24} color="var(--gf-mint)" />,
+      icon: <ShieldCheck size={24} color="var(--gf-mint)" aria-hidden="true" />,
       text: t('onboardingFeature3'),
       sub: t('onboardingFeature3Sub'),
     },
@@ -2547,13 +2810,16 @@ const Onboarding: React.FC<OnboardingProps> = ({ onDismiss }) => {
         animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] } }}
         className="onboarding-logo onboarding-logo--mascot"
       >
-        <img
-          src={ghostLogoImg}
-          width={104}
-          height={104}
-          alt="GhostFill"
-          className="onboarding-mascot-img"
-        />
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcSet={iconUrl} />
+          <img
+            src={gifUrl}
+            width={104}
+            height={104}
+            alt="GhostFill"
+            className="onboarding-mascot-img"
+          />
+        </picture>
       </motion.div>
 
       <motion.h1
@@ -2605,7 +2871,7 @@ export { Onboarding as Onboarding };
 
 // --- OTPDisplay.tsx ---
 interface OTPDisplayProps {
-  onToast: (message: string) => void;
+  onToast: (message: string, tone?: ToastTone) => void;
 }
 
 const OTPTimerBar: React.FC<{ lastOTP: LastOTP | null }> = ({ lastOTP }) => {
@@ -2651,7 +2917,7 @@ const OTPTimerBar: React.FC<{ lastOTP: LastOTP | null }> = ({ lastOTP }) => {
       <div
         className="otp-timer-bg"
         role="progressbar"
-        aria-valuenow={timePercentage}
+        aria-valuenow={Math.round(timePercentage)}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={t('verificationCodeTimeRemaining')}
@@ -2755,18 +3021,18 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
     try {
       const copiedToClipboard = await copyToClipboard(activeOTP.code);
       if (!copiedToClipboard) {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
         return;
       }
       setCopied(true);
-      onToast(t('verificationCodeCopied'));
+      onToast(t('verificationCodeCopied'), 'success');
 
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
       timeoutRef.current = setTimeout(() => setCopied(false), 2500); // Longer confirmation
     } catch {
-      onToast(t('copyFailed'));
+      onToast(t('copyFailed'), 'danger');
     }
   }, [activeOTP, onToast]);
 
@@ -2777,12 +3043,12 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
     setFilling(true);
     try {
       if (typeof chrome === 'undefined' || typeof chrome.tabs?.query !== 'function') {
-        onToast(t('otpActivePageUnavailable'));
+        onToast(t('otpActivePageUnavailable'), 'warning');
         return;
       }
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab?.id) {
-        onToast(t('otpFormPageRequired'));
+        onToast(t('otpFormPageRequired'), 'warning');
         return;
       }
       const res = await safeSendTabMessage(tab.id, {
@@ -2790,13 +3056,13 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
         payload: { otp: activeOTP.code },
       });
       if (res?.success) {
-        onToast(t('otpFilled'));
+        onToast(t('otpFilled'), 'success');
         // Don't close popup - let user verify
       } else {
-        onToast(t('otpFillFailed'));
+        onToast(t('otpFillFailed'), 'danger');
       }
     } catch {
-      onToast(t('otpFillFailed'));
+      onToast(t('otpFillFailed'), 'danger');
     } finally {
       setFilling(false);
     }
@@ -2815,10 +3081,10 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
       <div className="memphis-card otp-memphis-card-padded">
         <div className="identity-header-row">
           <div className="widget-label widget-label-no-margin">
-            <Hash size={16} className="sf-icon" />
+            <Hash size={16} className="sf-icon" aria-hidden="true" />
             {t('passcodeSync')}
           </div>
-          <ShieldCheck size={22} color="var(--gf-mint)" />
+          <ShieldCheck size={22} color="var(--gf-mint)" aria-hidden="true" />
         </div>
 
         {activeOTP ? (
@@ -2840,7 +3106,7 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
 
             <OTPTimerBar lastOTP={activeOTP} />
 
-            {activeOTP.confidence && (
+            {typeof activeOTP.confidence === 'number' && activeOTP.confidence > 0 && (
               <div className="otp-confidence-row">
                 <span className="otp-confidence-label">{t('confidenceLabel')}</span>
                 <div className="otp-confidence-bar">
@@ -2869,12 +3135,16 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
                 className="otp-action-primary"
                 onClick={handleFillOTP}
                 loading={filling}
-                leftIcon={<Zap size={18} fill="white" />}
+                leftIcon={<Zap size={18} fill="white" aria-hidden="true" />}
               >
                 {filling ? t('fillingEllipsis') : t('fillCode')}
               </Button>
               <Button className="otp-action-secondary" onClick={handleCopyOTP}>
-                {copied ? <Check size={18} color="var(--gf-success)" /> : <Copy size={18} />}
+                {copied ? (
+                  <Check size={18} color="var(--gf-success)" aria-hidden="true" />
+                ) : (
+                  <Copy size={18} aria-hidden="true" />
+                )}
                 {copied ? t('copiedShort') : t('copyShort')}
               </Button>
             </div>
@@ -2897,7 +3167,7 @@ const OTPDisplay: React.FC<OTPDisplayProps> = ({ onToast }) => {
 
       <div className="memphis-card efficiency-tip-card">
         <div className="widget-label widget-label-no-margin">
-          <Info size={16} className="sf-icon" />
+          <Info size={16} className="sf-icon" aria-hidden="true" />
           {t('shortcutLabel')}
         </div>
         <div className="efficiency-tip-text">
@@ -2989,7 +3259,7 @@ const describeExistingPassword = (pw: string): GeneratedPassword => {
     password: pw,
     strength: {
       score,
-      level: score >= 3 ? 'good' : 'weak',
+      level: strengthLevel(score),
       crackTime: score >= 3 ? 'Secure' : 'Vulnerable',
       entropy,
       suggestions: [],
@@ -3139,12 +3409,16 @@ export const reducePasswordPreview = (
   }
 };
 
+const CHARSET_OPTION_KEYS = ['uppercase', 'lowercase', 'numbers', 'symbols'] as const;
+type CharsetOptionKey = (typeof CHARSET_OPTION_KEYS)[number];
+
 interface PasswordGeneratorProps {
-  onToast: (message: string) => void;
+  onToast: (message: string, tone?: ToastTone) => void;
   currentPassword?: string;
 }
 
 const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentPassword }) => {
+  const lengthSliderId = useId();
   const [password, setPassword] = useState<GeneratedPassword | null>(null);
   const [options, setOptions] = useState<PasswordOptions>(DEFAULT_PASSWORD_OPTIONS);
   const [loading, setLoading] = useState(false);
@@ -3155,27 +3429,45 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
   // Bookkeeping for "which password is on screen". It is not render state, so
   // it lives in a ref and every change goes through `reducePasswordPreview`.
   const previewStateRef = useRef<PasswordPreviewState>(createPasswordPreviewState(options));
+  const generateSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const generatePassword = useCallback(
     async (recipe?: PasswordOptions) => {
+      const seq = ++generateSeqRef.current;
       setLoading(true);
       try {
-        if (!chrome?.runtime?.id) {
+        if (typeof chrome === 'undefined' || !chrome?.runtime?.id) {
           return;
         }
         const response = await safeSendMessage({
           action: 'GENERATE_PASSWORD',
           payload: recipe ?? options,
         });
-        const typedResponse = response as GeneratePasswordResponse;
-        if (typedResponse.result) {
+        if (!isMountedRef.current || seq !== generateSeqRef.current) {
+          return;
+        }
+        const typedResponse = response as GeneratePasswordResponse | null | undefined;
+        if (typedResponse?.result) {
           setPassword(typedResponse.result);
         }
       } catch (error) {
+        if (!isMountedRef.current || seq !== generateSeqRef.current) {
+          return;
+        }
         log.error('Failed to generate password', error);
-        onToast(t('passwordGenerateFailed'));
+        onToast(t('passwordGenerateFailed'), 'danger');
       } finally {
-        setLoading(false);
+        if (isMountedRef.current && seq === generateSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [options, onToast]
@@ -3214,7 +3506,7 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
-      setOptions((prev) => ({ ...prev, length: localLength }));
+      setOptions((prev) => (prev.length === localLength ? prev : { ...prev, length: localLength }));
     }, 300);
     return () => clearTimeout(timeoutId);
   }, [localLength]);
@@ -3228,6 +3520,8 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
     });
     previewStateRef.current = outcome.state;
     if (outcome.effect.kind === 'describe-stored') {
+      generateSeqRef.current += 1;
+      setLoading(false);
       setPassword(describeExistingPassword(outcome.effect.password));
     }
   }, [currentPassword]);
@@ -3262,18 +3556,18 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
     try {
       const ok = await copyToClipboard(password.password);
       if (!ok) {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
         return;
       }
       setCopied(true);
-      onToast(t('passwordCopied'));
+      onToast(t('passwordCopied'), 'success');
 
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
       timeoutRef.current = setTimeout(() => setCopied(false), TIMING.COPY_CONFIRMATION_MS); // Longer confirmation
     } catch {
-      onToast(t('copyFailed'));
+      onToast(t('copyFailed'), 'danger');
     }
   };
 
@@ -3294,8 +3588,23 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
     void copyPassword();
   };
 
-  const handleOptionChange = (key: keyof PasswordOptions, value: boolean | number) => {
-    setOptions((prev) => ({ ...prev, [key]: value }));
+  const handleOptionChange = (key: CharsetOptionKey, value: boolean) => {
+    if (!value) {
+      const activeCount = CHARSET_OPTION_KEYS.filter((k) => Boolean(options[k])).length;
+      if (activeCount <= 1 && options[key]) {
+        onToast(t('passwordCharacterTypeRequired'), 'warning');
+        return;
+      }
+    }
+    setOptions((prev) => {
+      if (!value) {
+        const activeCount = CHARSET_OPTION_KEYS.filter((k) => Boolean(prev[k])).length;
+        if (activeCount <= 1 && prev[key]) {
+          return prev;
+        }
+      }
+      return { ...prev, [key]: value };
+    });
   };
 
   return (
@@ -3396,52 +3705,61 @@ const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onToast, currentP
         {/* Length Slider */}
         <div className="slider-container">
           <div className="slider-header">
-            <span>{t('passwordLength')}</span>
-            <span className="slider-value">{options.length}</span>
+            <label htmlFor={lengthSliderId}>{t('passwordLength')}</label>
+            <span className="slider-value">{localLength}</span>
           </div>
           <input
+            id={lengthSliderId}
             type="range"
             className="strength-range-input"
             min="8"
             max="64"
             value={localLength}
             onChange={(e) => setLocalLength(Number(e.target.value))}
-            aria-label={t('passwordLength')}
           />
         </div>
 
         {/* Toggle Pills Grid */}
         <div className="toggle-pills-grid">
-          {[
-            {
-              id: 'uppercase',
-              label: t('uppercaseShort'),
-              accessibleLabel: t('uppercaseLetters'),
-              icon: 'ABC',
-            },
-            {
-              id: 'lowercase',
-              label: t('lowercaseShort'),
-              accessibleLabel: t('lowercaseLetters'),
-              icon: 'abc',
-            },
-            { id: 'numbers', label: t('numbers'), accessibleLabel: t('numbers'), icon: '123' },
-            { id: 'symbols', label: t('symbols'), accessibleLabel: t('symbols'), icon: '#@!' },
-          ].map((opt) => {
-            const isActive = Boolean(options[opt.id as keyof PasswordOptions]);
+          {(
+            [
+              {
+                id: 'uppercase',
+                label: t('uppercaseShort'),
+                accessibleLabel: t('uppercaseLetters'),
+                icon: 'ABC',
+              },
+              {
+                id: 'lowercase',
+                label: t('lowercaseShort'),
+                accessibleLabel: t('lowercaseLetters'),
+                icon: 'abc',
+              },
+              { id: 'numbers', label: t('numbers'), accessibleLabel: t('numbers'), icon: '123' },
+              { id: 'symbols', label: t('symbols'), accessibleLabel: t('symbols'), icon: '#@!' },
+            ] as const
+          ).map((opt) => {
+            const isActive = Boolean(options[opt.id]);
             return (
               <button
                 key={opt.id}
                 type="button"
                 className={`toggle-pill ${isActive ? 'active' : ''}`}
-                onClick={() => handleOptionChange(opt.id as keyof PasswordOptions, !isActive)}
+                onClick={() => handleOptionChange(opt.id, !isActive)}
                 aria-pressed={isActive}
                 aria-label={opt.accessibleLabel}
               >
-                <span className="pill-icon">{opt.icon}</span>
+                <span className="pill-icon" aria-hidden="true">
+                  {opt.icon}
+                </span>
                 <span className="pill-label">{opt.label}</span>
-                <span className="pill-check">
-                  <Check size={10} strokeWidth={3} color="var(--gf-ink)" />
+                <span className="pill-check" aria-hidden="true">
+                  <Check
+                    size={10}
+                    strokeWidth={3}
+                    color="var(--gf-on-primary)"
+                    aria-hidden="true"
+                  />
                 </span>
               </button>
             );
@@ -3476,13 +3794,14 @@ const QuickActionsComponent: React.FC<QuickActionsProps> = ({
 }) => {
   return (
     <div className="identity-row">
-      <div className="identity-icon password">
-        <Lock size={18} className="icon-premium" />
+      <div className="identity-icon password" aria-hidden="true">
+        <Lock size={18} className="icon-premium" aria-hidden="true" />
       </div>
       <div className="identity-content">
         <span className="identity-label">{t('passwordLabel')}</span>
         <span
           className={`identity-value mono hub-val ${!showPassword && password ? 'password-bullets' : ''}`}
+          aria-hidden={!showPassword && Boolean(password) ? true : undefined}
         >
           {!password
             ? isGeneratingPassword
@@ -3492,6 +3811,9 @@ const QuickActionsComponent: React.FC<QuickActionsProps> = ({
               ? password
               : '********'}
         </span>
+        {!showPassword && Boolean(password) && (
+          <span className="sr-only">{t('passwordHidden')}</span>
+        )}
       </div>
       <div className="identity-actions">
         <button
@@ -3502,7 +3824,11 @@ const QuickActionsComponent: React.FC<QuickActionsProps> = ({
           aria-label={t('copyPasswordToClipboard')}
           disabled={!password || isGeneratingPassword}
         >
-          {passwordCopied ? <Check size={14} /> : <Copy size={14} />}
+          {passwordCopied ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <Copy size={14} aria-hidden="true" />
+          )}
         </button>
         <button
           type="button"
@@ -3512,7 +3838,11 @@ const QuickActionsComponent: React.FC<QuickActionsProps> = ({
           aria-label={showPassword ? t('passwordHide') : t('passwordShow')}
           disabled={!password || isGeneratingPassword}
         >
-          {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+          {showPassword ? (
+            <EyeOff size={14} aria-hidden="true" />
+          ) : (
+            <Eye size={14} aria-hidden="true" />
+          )}
         </button>
         <button
           type="button"
@@ -3522,7 +3852,7 @@ const QuickActionsComponent: React.FC<QuickActionsProps> = ({
           aria-label={t('generateNewSecurePassword')}
           disabled={isGeneratingPassword}
         >
-          <RefreshCw size={14} className={isGeneratingPassword ? 'spin' : ''} />
+          <RefreshCw size={14} className={isGeneratingPassword ? 'spin' : ''} aria-hidden="true" />
         </button>
       </div>
     </div>

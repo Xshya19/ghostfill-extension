@@ -36,6 +36,7 @@ import { copyToClipboard, openSafeUrl, isWebUrl } from '../../../utils/core';
 import { getSenderLabel } from '../../../utils/emailIdentity';
 import { safeSendMessage } from '../../../utils/messaging';
 import { t } from '../../i18n';
+import { type ToastTone } from '../../ui';
 import { useAppStore } from '../store';
 import { GmailLogo } from './ProviderLogos';
 import { ConfirmModal, EmailAvatar, EmailViewerModal, getSenderSource } from './SharedComponents';
@@ -68,7 +69,7 @@ interface ExtractResponse {
 
 interface Props {
   initialTab?: AliasPanelTab;
-  onToast: (message: string) => void;
+  onToast: (message: string, tone?: ToastTone) => void;
 }
 
 // ─── Constants ───────────────────────────────────────────
@@ -139,10 +140,11 @@ const GeneratorTab: React.FC<GeneratorTabProps> = ({
     <div className="alias-gen-card">
       <div className="alias-gen-input-group">
         <label htmlFor="alias-domain-input" className="alias-gen-label">
-          <Globe size={13} className="alias-gen-label-icon" /> {t('websiteDomain')}
+          <Globe size={13} className="alias-gen-label-icon" aria-hidden="true" />{' '}
+          {t('websiteDomain')}
         </label>
         <div className="setup-input-wrapper generator-input-wrapper">
-          <Globe size={15} className="input-icon-left" />
+          <Globe size={15} className="input-icon-left" aria-hidden="true" />
           <input
             id="alias-domain-input"
             ref={inputRef}
@@ -190,24 +192,30 @@ const GeneratorTab: React.FC<GeneratorTabProps> = ({
               disabled={!activeAlias}
               className={`alias-copy-btn ${isCopied ? 'alias-copy-btn--copied' : ''}`}
             >
-              {isCopied ? <Check size={12} /> : <Copy size={12} />}
+              {isCopied ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Copy size={12} aria-hidden="true" />
+              )}
               <span>{isCopied ? t('copiedExclamation') : t('copyShort')}</span>
             </button>
           </div>
-          <div
-            className="alias-result-meta"
-            style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}
-          >
-            <span className="alias-result-type">
-              <span className="alias-result-type-dot" />
+          <div className="alias-result-meta">
+            <span
+              className="alias-result-type"
+              style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+            >
+              <span className="alias-result-type-dot" aria-hidden="true" />
               {t('combinedDotPlus')}
             </span>
-            <span className="alias-result-domain truncate">{cleanDomain}</span>
+            <span
+              className="alias-result-domain"
+              style={{ minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' }}
+            >
+              {cleanDomain}
+            </span>
             {gmailBase && (
-              <span
-                className="alias-result-original truncate"
-                style={{ fontSize: '11px', color: 'var(--gf-text-muted)', opacity: 0.8 }}
-              >
+              <span className="alias-result-original">
                 {t('originalLabel')} {gmailBase}
               </span>
             )}
@@ -215,8 +223,8 @@ const GeneratorTab: React.FC<GeneratorTabProps> = ({
         </motion.div>
       ) : (
         <div className="alias-gen-empty">
-          <div className="alias-gen-empty-icon">
-            <HelpCircle size={22} />
+          <div className="alias-gen-empty-icon" aria-hidden="true">
+            <HelpCircle size={22} aria-hidden="true" />
           </div>
           <div className="alias-gen-empty-text">
             <span className="alias-gen-empty-title">{t('enterDomainAbove')}</span>
@@ -232,7 +240,7 @@ const GeneratorTab: React.FC<GeneratorTabProps> = ({
           animate={{ opacity: 1 }}
           transition={TAB_TRANSITION}
         >
-          <Sparkles size={11} />{' '}
+          <Sparkles size={11} aria-hidden="true" />{' '}
           <span>
             {t('sameDomainSameAlias')} <kbd className="alias-kbd">Enter</kbd>
             {t('toCopySuffix')}
@@ -274,7 +282,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
     <div className="alias-inbox-card" role="region" aria-label={t('recentInbox')}>
       <div className="alias-inbox-header">
         <div className="alias-inbox-title-row">
-          <Inbox size={15} className="alias-inbox-title-icon" />
+          <Inbox size={15} className="alias-inbox-title-icon" aria-hidden="true" />
           <span className="alias-inbox-title" role="heading" aria-level={2}>
             {t('recentInbox')}
           </span>
@@ -298,8 +306,8 @@ const InboxTab: React.FC<InboxTabProps> = ({
 
       {isManual && (
         <div className="alias-inbox-manual">
-          <div className="alias-inbox-manual-icon">
-            <Inbox size={24} />
+          <div className="alias-inbox-manual-icon" aria-hidden="true">
+            <Inbox size={24} aria-hidden="true" />
           </div>
           <span className="alias-inbox-manual-title">{t('inboxNeedsGoogleSignIn')}</span>
           <span className="alias-inbox-manual-desc">{t('manualConnectionAliasesOnly')}</span>
@@ -309,7 +317,11 @@ const InboxTab: React.FC<InboxTabProps> = ({
             disabled={signingIn}
             className="alias-oauth-connect-btn"
           >
-            {signingIn ? <RefreshCw size={13} className="spin" /> : <LogIn size={13} />}
+            {signingIn ? (
+              <RefreshCw size={13} className="spin" aria-hidden="true" />
+            ) : (
+              <LogIn size={13} aria-hidden="true" />
+            )}
             <span>{signingIn ? t('connecting') : t('useGoogleSignIn')}</span>
           </button>
         </div>
@@ -317,7 +329,7 @@ const InboxTab: React.FC<InboxTabProps> = ({
 
       {error && (
         <div className="alias-inbox-error" role="alert">
-          <AlertCircle size={14} />
+          <AlertCircle size={14} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -333,8 +345,8 @@ const InboxTab: React.FC<InboxTabProps> = ({
 
       {showEmpty && (
         <div className="alias-inbox-empty">
-          <div className="alias-inbox-empty-icon">
-            <Inbox size={26} />
+          <div className="alias-inbox-empty-icon" aria-hidden="true">
+            <Inbox size={26} aria-hidden="true" />
           </div>
           <span className="alias-inbox-empty-title">{t('allCaughtUp')}</span>
           <span className="alias-inbox-empty-sub">{t('noRecentEmailsThreeDays')}</span>
@@ -343,59 +355,49 @@ const InboxTab: React.FC<InboxTabProps> = ({
 
       {showList && (
         <div className="alias-inbox-list">
-          {inbox.map((msg) => (
-            <div
-              key={msg.id}
-              className={`alias-inbox-item ${msg.isUnread ? 'alias-inbox-item--unread' : ''}`}
-            >
-              <div className="alias-inbox-item-left">
-                <EmailAvatar
-                  from={getSenderSource(msg.fromName, msg.fromEmail || msg.from)}
-                  subject={msg.subject}
-                  content={msg.htmlBody || msg.body || msg.snippet}
-                  className="alias-inbox-avatar"
-                />
-                <div className="alias-inbox-item-body">
-                  <div className="alias-inbox-item-top">
-                    <span className="alias-inbox-from truncate">
-                      {getSenderLabel(
-                        getSenderSource(msg.fromName, msg.fromEmail || msg.from),
-                        msg.subject,
-                        null,
-                        msg.htmlBody || msg.body || msg.snippet
-                      )}
-                    </span>
-                    <span className="alias-inbox-date">{msg.dateFormatted}</span>
-                  </div>
-                  <span className="alias-inbox-subject truncate">
-                    {msg.subject || t('noSubject')}
-                  </span>
-                </div>
-              </div>
+          {inbox.map((msg) => {
+            const senderSource = getSenderSource(msg.fromName, msg.fromEmail || msg.from);
+            const content = msg.htmlBody || msg.body || msg.snippet;
+            const senderLabel = getSenderLabel(senderSource, msg.subject, null, content);
+            const isOpening = openingMessageId === msg.id;
+            return (
               <button
                 type="button"
-                className="alias-inbox-open-btn"
+                key={msg.id}
+                className={`alias-inbox-item ${msg.isUnread ? 'alias-inbox-item--unread' : ''}`}
+                style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }}
                 onClick={() => onOpenMessage(msg)}
+                disabled={isOpening}
+                aria-busy={isOpening}
                 aria-label={t('openMessageFrom', [
                   t(msg.isUnread ? 'openUnreadMessage' : 'openMessage'),
-                  getSenderLabel(
-                    getSenderSource(msg.fromName, msg.fromEmail || msg.from),
-                    msg.subject,
-                    null,
-                    msg.htmlBody || msg.body || msg.snippet
-                  ),
-                  msg.subject,
+                  senderLabel,
+                  msg.subject || t('noSubject'),
                 ])}
-                disabled={openingMessageId === msg.id}
               >
-                {openingMessageId === msg.id ? (
-                  <RefreshCw size={13} className="spin" />
-                ) : (
-                  <Inbox size={13} />
-                )}
+                <span className="alias-inbox-item-left">
+                  <EmailAvatar
+                    from={senderSource}
+                    subject={msg.subject}
+                    content={content}
+                    className="alias-inbox-avatar"
+                  />
+                  <span className="alias-inbox-item-body">
+                    <span className="alias-inbox-item-top">
+                      <span className="alias-inbox-from truncate">{senderLabel}</span>
+                      <span className="alias-inbox-date">{msg.dateFormatted}</span>
+                    </span>
+                    <span className="alias-inbox-subject truncate">
+                      {msg.subject || t('noSubject')}
+                    </span>
+                  </span>
+                </span>
+                <span className="alias-inbox-open-btn" aria-hidden="true">
+                  {isOpening ? <RefreshCw size={13} className="spin" /> : <Inbox size={13} />}
+                </span>
               </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -405,14 +407,14 @@ const InboxTab: React.FC<InboxTabProps> = ({
 interface HistoryTabProps {
   history: AliasHistoryItem[];
   onClear: () => void;
-  onToast: (m: string) => void;
+  onToast: (m: string, tone?: ToastTone) => void;
 }
 
 const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) => (
   <div className="alias-history-card" role="region" aria-label={t('aliasTracker')}>
     <div className="alias-history-header">
       <div className="alias-history-title-group">
-        <Shield size={15} />
+        <Shield size={15} aria-hidden="true" />
         <span role="heading" aria-level={2}>
           {t('aliasTracker')}
         </span>
@@ -428,8 +430,8 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
     <div className="alias-history-list">
       {history.length === 0 ? (
         <div className="alias-history-empty">
-          <div className="alias-history-empty-icon">
-            <Shield size={24} />
+          <div className="alias-history-empty-icon" aria-hidden="true">
+            <Shield size={24} aria-hidden="true" />
           </div>
           <span className="alias-history-empty-title">{t('noAliasesTrackedYet')}</span>
           <span className="alias-history-empty-sub">{t('copyAliasFromGenerator')}</span>
@@ -454,11 +456,11 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
               aria-label={t('copyAliasInterpolated', [item.alias])}
               onClick={() =>
                 void copyToClipboard(item.alias).then((ok) =>
-                  onToast(ok ? t('copiedShort') : t('genericFailed'))
+                  onToast(ok ? t('copiedShort') : t('genericFailed'), ok ? 'success' : 'danger')
                 )
               }
             >
-              <Copy size={12} />
+              <Copy size={12} aria-hidden="true" />
             </button>
           </div>
         ))
@@ -469,19 +471,18 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ history, onClear, onToast }) =>
 
 const TabPanel = React.forwardRef<
   HTMLDivElement,
-  { tab: AliasPanelTab; children: React.ReactNode }
->(({ tab, children }, ref) => (
+  { tab: AliasPanelTab; instant?: boolean; children: React.ReactNode }
+>(({ tab, instant = false, children }, ref) => (
   <motion.div
     ref={ref}
-    key={tab}
     id={`tabpanel-${tab}`}
     role="tabpanel"
     aria-labelledby={`alias-tab-${tab}`}
     tabIndex={0}
-    initial={{ opacity: 0 }}
+    initial={instant ? false : { opacity: 0 }}
     animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    transition={TAB_TRANSITION}
+    exit={instant ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0 }}
+    transition={instant ? { duration: 0 } : TAB_TRANSITION}
     className="alias-tab-content-area"
   >
     {children}
@@ -544,6 +545,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
   const [copyCelebrating, setCopyCelebrating] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [activeTab, setActiveTab] = useState<AliasPanelTab>(initialTab);
+  const [instantTabSwitch, setInstantTabSwitch] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [gmailSetupRequired, setGmailSetupRequired] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<GmailMessage | null>(null);
@@ -804,7 +806,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
           }
         } else {
           setMessageError(res?.error || t('failedToLoadMessage'));
-          onToast(res?.error || t('failedToLoadMessage'));
+          onToast(res?.error || t('failedToLoadMessage'), 'danger');
         }
       } catch (e) {
         if (requestSeq !== messageRequestSeqRef.current) {
@@ -812,7 +814,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
         }
         const msg = errorMessage(e, t('failedToLoadMessage'));
         setMessageError(msg);
-        onToast(msg);
+        onToast(msg, 'danger');
       } finally {
         if (requestSeq === messageRequestSeqRef.current) {
           setOpeningMessageId(null);
@@ -832,18 +834,18 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
   const handleCopy = useCallback(
     (alias: string, type: AliasHistoryItem['type'], website: string) => {
       if (!alias) {
-        onToast(t('enterDomainFirst'));
+        onToast(t('enterDomainFirst'), 'warning');
         return;
       }
       void copyToClipboard(alias)
         .then((ok) => {
           if (!ok) {
-            onToast(t('copyFailed'));
+            onToast(t('copyFailed'), 'danger');
             return;
           }
           setCopiedAlias(alias);
           setCopyCelebrating(true);
-          onToast(t('aliasCopied'));
+          onToast(t('aliasCopied'), 'success');
 
           if (gmailBase) {
             const site = website || 'general';
@@ -865,7 +867,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
             setCopyCelebrating(false);
           }, COPY_RESET_MS);
         })
-        .catch(() => onToast(t('copyFailed')));
+        .catch(() => onToast(t('copyFailed'), 'danger'));
     },
     [gmailBase, addAliasToHistory, onToast]
   );
@@ -896,7 +898,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
         applyConnection(res.profile, false);
         await persistGmailConnection(res.profile, false);
         setGmailSetupRequired(false);
-        onToast(t('connectedWithEmail', [res.profile.email]));
+        onToast(t('connectedWithEmail', [res.profile.email]), 'success');
       } else {
         const setupRequired = isGmailSetupResponse(res);
         const err = setupRequired
@@ -904,13 +906,13 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
           : res?.error || t('signInFailed');
         setGmailSetupRequired(setupRequired);
         setSignInError(err);
-        onToast(err);
+        onToast(err, 'danger');
       }
     } catch (e) {
       const msg = errorMessage(e);
       setGmailSetupRequired(false);
       setSignInError(msg);
-      onToast(msg);
+      onToast(msg, 'danger');
     } finally {
       setSigningIn(false);
     }
@@ -918,16 +920,34 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
 
   const handleSignOut = useCallback(async () => {
     try {
+      inboxRequestSeqRef.current += 1;
+      messageRequestSeqRef.current += 1;
+      if (
+        typeof chrome !== 'undefined' &&
+        typeof chrome.identity?.clearAllCachedAuthTokens === 'function'
+      ) {
+        await new Promise<void>((resolve) => {
+          try {
+            chrome.identity.clearAllCachedAuthTokens(() => resolve());
+          } catch {
+            resolve();
+          }
+        });
+      }
       await clearGmailConnection(gmailIsManual);
+      await storageService.remove('gmailInbox').catch(() => undefined);
+      await storageService.setImmediate('preferredEmailType', 'disposable');
       setGmailConnected(false);
       setGmailProfile(null);
       setGmailBase(null);
       setGmailInbox([]);
+      setGmailInboxError(null);
+      setGmailInboxLoading(false);
       setGmailIsManual(false);
       setPreferredEmailType('disposable');
-      onToast(t('disconnected'));
+      onToast(t('disconnected'), 'info');
     } catch (e) {
-      onToast(errorMessage(e));
+      onToast(errorMessage(e), 'danger');
     }
   }, [
     gmailIsManual,
@@ -935,6 +955,8 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
     setGmailProfile,
     setGmailBase,
     setGmailInbox,
+    setGmailInboxError,
+    setGmailInboxLoading,
     setGmailIsManual,
     setPreferredEmailType,
     onToast,
@@ -952,11 +974,11 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
           {signInError ? (
             <>
               <div className="alias-setup-logo">
-                <GmailLogo size={44} />
+                <GmailLogo size={44} aria-hidden="true" />
               </div>
               <div className="alias-signin-error">
                 <div className="alias-signin-error-title">
-                  <AlertCircle size={12} /> {t('signInFailed')}
+                  <AlertCircle size={12} aria-hidden="true" /> {t('signInFailed')}
                 </div>
                 <div className="alias-signin-error-text">{signInError}</div>
               </div>
@@ -966,7 +988,11 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
                 disabled={signingIn}
                 className="alias-connect-btn"
               >
-                {signingIn ? <RefreshCw size={14} className="spin" /> : <LogIn size={14} />}
+                {signingIn ? (
+                  <RefreshCw size={14} className="spin" aria-hidden="true" />
+                ) : (
+                  <LogIn size={14} aria-hidden="true" />
+                )}
                 <span>{signingIn ? t('connecting') : t('tryAgain')}</span>
               </button>
               {gmailSetupRequired && (
@@ -976,7 +1002,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
                   disabled={signingIn}
                   className="alias-connect-btn secondary-btn"
                 >
-                  <Settings size={14} />
+                  <Settings size={14} aria-hidden="true" />
                   <span>{t('gmailSettingsLabel')}</span>
                 </button>
               )}
@@ -984,7 +1010,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
           ) : (
             <>
               <div className="alias-setup-logo">
-                <GmailLogo size={44} />
+                <GmailLogo size={44} aria-hidden="true" />
               </div>
               {hydrated ? (
                 <>
@@ -998,7 +1024,11 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
                     disabled={signingIn}
                     className="alias-connect-btn"
                   >
-                    {signingIn ? <RefreshCw size={14} className="spin" /> : <LogIn size={14} />}
+                    {signingIn ? (
+                      <RefreshCw size={14} className="spin" aria-hidden="true" />
+                    ) : (
+                      <LogIn size={14} aria-hidden="true" />
+                    )}
                     <span>{signingIn ? t('connecting') : t('connectWithGoogle')}</span>
                   </button>
                 </>
@@ -1007,7 +1037,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
                   className="alias-signin-error-title"
                   style={{ justifyContent: 'center', marginTop: 8 }}
                 >
-                  <RefreshCw size={14} className="spin" /> {t('loadingEllipsis')}
+                  <RefreshCw size={14} className="spin" aria-hidden="true" /> {t('loadingEllipsis')}
                 </div>
               )}
             </>
@@ -1048,19 +1078,14 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
           aria-label={t('disconnect')}
           title={t('disconnect')}
         >
-          <LogOut size={14} />
+          <LogOut size={14} aria-hidden="true" />
         </button>
       </motion.div>
 
       <div className="alias-tabs" role="tablist" aria-label={t('aliasTabListLabel')}>
-        <motion.div
+        <div
           className="alias-tab-bg"
           aria-hidden="true"
-          initial={false}
-          animate={{
-            x: activeTab === 'generator' ? '0%' : activeTab === 'inbox' ? '100%' : '200%',
-          }}
-          transition={TAB_TRANSITION}
           style={{
             position: 'absolute',
             top: 3,
@@ -1068,6 +1093,13 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
             left: 3,
             width: 'calc(33.3333% - 2px)',
             margin: 0,
+            transform:
+              activeTab === 'generator'
+                ? 'translateX(0%)'
+                : activeTab === 'inbox'
+                  ? 'translateX(100%)'
+                  : 'translateX(200%)',
+            ...(instantTabSwitch ? { transition: 'none' } : {}),
           }}
         />
         {TABS.map((tab) => {
@@ -1091,7 +1123,10 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
               aria-controls={`tabpanel-${tab}`}
               tabIndex={isActive ? 0 : -1}
               className={`alias-tab-btn ${isActive ? 'alias-tab-btn--active' : ''}`}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => {
+                setInstantTabSwitch(false);
+                setActiveTab(tab);
+              }}
               onKeyDown={(event) => {
                 const currentIndex = TABS.indexOf(tab);
                 let targetIndex = currentIndex;
@@ -1112,6 +1147,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
                 if (!target) {
                   return;
                 }
+                setInstantTabSwitch(true);
                 setActiveTab(target);
                 document.getElementById(`alias-tab-${target}`)?.focus();
               }}
@@ -1129,7 +1165,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
 
       <AnimatePresence mode="popLayout" initial={false}>
         {activeTab === 'generator' && (
-          <TabPanel tab="generator">
+          <TabPanel key="generator" tab="generator" instant={instantTabSwitch}>
             <GeneratorTab
               domainInput={domainInput}
               setDomainInput={setDomainInput}
@@ -1146,7 +1182,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
         )}
 
         {activeTab === 'inbox' && (
-          <TabPanel tab="inbox">
+          <TabPanel key="inbox" tab="inbox" instant={instantTabSwitch}>
             <InboxTab
               isManual={gmailIsManual}
               inbox={gmailInbox}
@@ -1162,7 +1198,7 @@ const AliasPanel: React.FC<Props> = ({ initialTab = 'generator', onToast }) => {
         )}
 
         {activeTab === 'history' && (
-          <TabPanel tab="history">
+          <TabPanel key="history" tab="history" instant={instantTabSwitch}>
             <HistoryTab
               history={aliasHistory}
               onClear={() => setShowClearHistoryConfirm(true)}

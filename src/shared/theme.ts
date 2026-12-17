@@ -175,17 +175,18 @@ export const TOKENS = {
   glassElevatedShadow: '0 20px 48px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.24)',
   glassContentStrong: 'rgba(43, 46, 53, 0.88)',
   glassStroke: 'rgba(255, 255, 255, 0.1)',
+  glassRim: 'rgba(255, 255, 255, 0.16)',
   glassInner: 'inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.12)',
   glassSaturate: '155%',
 
   // High-contrast neutral ink
   ink: '#F5F5F7',
   inkRgb: '245, 245, 247',
-  inkSoft: '#AEAEB2',
-  inkSoftRgb: '174, 174, 178',
+  inkSoft: '#BCBCC2',
+  inkSoftRgb: '188, 188, 194',
   cream: '#F5F5F7',
-  textMuted: '#AEAEB2',
-  textDim: '#AEAEB2',
+  textMuted: '#BCBCC2',
+  textDim: '#BCBCC2',
 
   // Semantic status colors
   mustard: '#FF9F0A',
@@ -207,7 +208,7 @@ export const TOKENS = {
   yellowRgb: '255, 159, 10',
   coral: '#FF453A',
   coralRgb: '255, 69, 58',
-  coralText: '#FF6961',
+  coralText: '#FF8A82',
   mint: '#30D158',
   mintRgb: '48, 209, 88',
 
@@ -217,6 +218,7 @@ export const TOKENS = {
   primaryDeep: '#0066CC',
   primaryText: '#69B5FF',
   primarySoft: 'rgba(10, 132, 255, 0.18)',
+  focusRingColor: '#4DA3FF',
 
   primaryFillDeep: '#0057B8',
   warningFill: '#805500',
@@ -311,6 +313,7 @@ export function generateHostTokens(): string {
     --gf-glass-elevated-shadow: ${TOKENS.glassElevatedShadow};
     --gf-glass-content-strong: ${TOKENS.glassContentStrong};
     --gf-glass-stroke: ${TOKENS.glassStroke};
+    --gf-glass-rim: ${TOKENS.glassRim};
     --gf-glass-inner: ${TOKENS.glassInner};
     --gf-glass-saturate: ${TOKENS.glassSaturate};
     --gf-ink: ${TOKENS.ink};
@@ -358,6 +361,7 @@ export function generateHostTokens(): string {
     --gf-primary-deep: ${TOKENS.primaryDeep};
     --gf-primary-text: ${TOKENS.primaryText};
     --gf-primary-soft: ${TOKENS.primarySoft};
+    --gf-focus-ring-color: ${TOKENS.focusRingColor};
     --gf-on-primary: ${TOKENS.onFillLight};
     --gf-success: ${TOKENS.mint};
     --gf-warning: ${TOKENS.yellow};
@@ -464,6 +468,7 @@ export function generateHostThemeStyles(): string {
       --gf-glass-elevated-shadow: 0 20px 48px rgba(24, 36, 56, 0.16), 0 4px 12px rgba(24, 36, 56, 0.07);
       --gf-glass-content-strong: rgba(255, 255, 255, 0.9);
       --gf-glass-stroke: rgba(60, 67, 80, 0.16);
+      --gf-glass-rim: rgba(15, 23, 42, 0.14);
       --gf-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.78);
       --gf-primary: #0066cc;
       --gf-primary-rgb: 0, 102, 204;
@@ -472,6 +477,7 @@ export function generateHostThemeStyles(): string {
       --gf-primary-fill: #0066cc;
       --gf-primary-fill-deep: #0057b8;
       --gf-primary-soft: #eaf4ff;
+      --gf-focus-ring-color: #0066cc;
       --gf-mint: #248a3d;
       --gf-mint-text: #207a36;
       --gf-mint-rgb: 36, 138, 61;
@@ -482,6 +488,7 @@ export function generateHostThemeStyles(): string {
       --gf-coral: #d70015;
       --gf-coral-rgb: 215, 0, 21;
       --gf-coral-text: #bd0013;
+      --gf-danger-text: #bd0013;
       --gf-violet: #5b61b9;
       --gf-cyan: #0066cc;
       --gf-danger: #d70015;

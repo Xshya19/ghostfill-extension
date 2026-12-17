@@ -1,5 +1,6 @@
 import { m as motion, AnimatePresence } from 'framer-motion';
 import {
+  AlertCircle,
   Mail,
   Copy,
   RefreshCw,
@@ -21,9 +22,11 @@ import {
 import { getSenderLabel } from '../../../utils/emailIdentity';
 import { safeSendMessage } from '../../../utils/messaging';
 import { t } from '../../i18n';
-import { Button, tweenSurface } from '../../ui';
+import { Button, tweenSurface, type ToastTone } from '../../ui';
 import { useOTPExtractor, useStorageSubscription } from '../hooks';
 import { ConfirmModal, EmailAvatar, EmailViewerModal, getEmailPreview } from './SharedComponents';
+
+const EMPTY_INBOX: Email[] = [];
 
 /**
  * Detects text direction (e.g. RTL for Arabic/Hebrew) and returns appropriate attributes.
@@ -48,7 +51,7 @@ function getEmailTimestamp(email: Email): number | null {
 }
 
 interface Props {
-  onToast: (message: string) => void;
+  onToast: (message: string, tone?: ToastTone) => void;
   emailAccount: EmailAccount | null;
   onGenerate: () => void;
   syncing: boolean;
@@ -64,8 +67,8 @@ const EmailGenerator: React.FC<Props> = ({
   variant = 'default',
   onBack,
 }) => {
-  const rawInbox = useStorageSubscription('inbox', []);
-  const inbox = Array.isArray(rawInbox) ? rawInbox : [];
+  const rawInbox = useStorageSubscription('inbox', EMPTY_INBOX);
+  const inbox = Array.isArray(rawInbox) ? rawInbox : EMPTY_INBOX;
   const [checking, setChecking] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(Date.now());
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -183,23 +186,24 @@ const EmailGenerator: React.FC<Props> = ({
               onToast(
                 emails.length === 1
                   ? t('newEmailsFoundOne', [String(emails.length)])
-                  : t('newEmailsFoundMany', [String(emails.length)])
+                  : t('newEmailsFoundMany', [String(emails.length)]),
+                'success'
               );
             } else {
-              onToast(t('inboxUpToDate'));
+              onToast(t('inboxUpToDate'), 'info');
             }
           }
           return true;
         }
         setSyncError(response?.error || t('syncFailedNoResponse'));
         if (showToast) {
-          onToast(response?.error || t('syncFailedNoResponse'));
+          onToast(response?.error || t('syncFailedNoResponse'), 'danger');
         }
         return false;
       } catch {
         setSyncError(t('connectionLost'));
         if (showToast) {
-          onToast(t('syncFailedConnectionLost'));
+          onToast(t('syncFailedConnectionLost'), 'danger');
         }
         return false;
       } finally {
@@ -262,12 +266,12 @@ const EmailGenerator: React.FC<Props> = ({
     try {
       const copied = await copyToClipboard(emailAccount.fullEmail);
       if (!copied) {
-        onToast(t('copyFailed'));
+        onToast(t('copyFailed'), 'danger');
         setCopySuccess(false);
         return;
       }
       setCopySuccess(true);
-      onToast(t('emailCopiedToast'));
+      onToast(t('emailCopiedToast'), 'success');
 
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
@@ -276,7 +280,7 @@ const EmailGenerator: React.FC<Props> = ({
         setCopySuccess(false);
       }, 1500);
     } catch {
-      onToast(t('copyFailed'));
+      onToast(t('copyFailed'), 'danger');
       setCopySuccess(false);
     }
   }, [emailAccount, onToast]);
@@ -284,7 +288,7 @@ const EmailGenerator: React.FC<Props> = ({
   const copyCode = useCallback(
     async (code: string) => {
       const ok = await copyToClipboard(code);
-      onToast(ok ? t('codeCopiedToast', [code]) : t('copyFailed'));
+      onToast(ok ? t('codeCopiedToast', [code]) : t('copyFailed'), ok ? 'success' : 'danger');
     },
     [onToast]
   );
@@ -292,11 +296,21 @@ const EmailGenerator: React.FC<Props> = ({
   const openActivationLink = useCallback(
     (event: React.MouseEvent, activationLink: string) => {
       event.stopPropagation();
-      onToast(t('openingActivationLinkEllipsis'));
+      onToast(t('openingActivationLinkEllipsis'), 'info');
       openSafeUrl(activationLink);
     },
     [onToast]
   );
+
+  const handleRequestNewEmail = useCallback(() => {
+    const isExpired =
+      typeof emailAccount?.expiresAt === 'number' && Date.now() >= emailAccount.expiresAt;
+    if (!emailAccount?.fullEmail || isExpired || inbox.length === 0) {
+      onGenerate();
+      return;
+    }
+    setShowConfirm(true);
+  }, [emailAccount?.expiresAt, emailAccount?.fullEmail, inbox.length, onGenerate]);
 
   return (
     <div className="generator-flow email-generator-flow">
@@ -307,8 +321,8 @@ const EmailGenerator: React.FC<Props> = ({
             <motion.div className="memphis-card email-generator-card" transition={tweenSurface}>
               <div className="identity-header">
                 <div className="widget-label widget-label-no-margin">
-                  <div className="identity-label-icon">
-                    <Mail size={14} strokeWidth={2.5} />
+                  <div className="identity-label-icon" aria-hidden="true">
+                    <Mail size={14} strokeWidth={2.5} aria-hidden="true" />
                   </div>
                   {t('activeIdentity')}
                 </div>
@@ -322,7 +336,11 @@ const EmailGenerator: React.FC<Props> = ({
                       transition={tweenSurface}
                       className="identity-sync-text"
                     >
-                      <RefreshCw size={12} className={checking || syncing ? 'spin' : ''} />
+                      <RefreshCw
+                        size={12}
+                        className={checking || syncing ? 'spin' : ''}
+                        aria-hidden="true"
+                      />
                       {checking
                         ? t('checkingEllipsis')
                         : syncing
@@ -353,30 +371,30 @@ const EmailGenerator: React.FC<Props> = ({
                       <div
                         className={`identity-status-time ${timeLeft === expiredLabel ? 'identity-status-expired' : ''}`}
                       >
-                        <Clock size={12} strokeWidth={2.5} />
+                        <Clock size={12} strokeWidth={2.5} aria-hidden="true" />
                         {timeLeft}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <motion.button
+                <button
                   type="button"
                   className={`copy-button ${copySuccess ? 'copy-success' : ''}`}
                   onClick={() => void copyEmail()}
                   aria-label={t('copyEmailToClipboard')}
                 >
-                  <Copy size={22} strokeWidth={2} />
-                </motion.button>
+                  <Copy size={22} strokeWidth={2} aria-hidden="true" />
+                </button>
               </div>
               {/* Action Buttons */}
               <div className="identity-actions-row">
                 <Button
                   className="identity-action-btn"
-                  onClick={() => setShowConfirm(true)}
+                  onClick={handleRequestNewEmail}
                   disabled={syncing}
                 >
-                  <RefreshCw size={18} className={syncing ? 'spin' : ''} />
+                  <RefreshCw size={18} className={syncing ? 'spin' : ''} aria-hidden="true" />
                   {t('newEmailButton')}
                 </Button>
                 <Button
@@ -387,11 +405,11 @@ const EmailGenerator: React.FC<Props> = ({
                 >
                   {timeLeft === expiredLabel ? (
                     <>
-                      <Clock size={18} /> {expiredLabel}
+                      <Clock size={18} aria-hidden="true" /> {expiredLabel}
                     </>
                   ) : (
                     <>
-                      <Inbox size={18} />
+                      <Inbox size={18} aria-hidden="true" />
                       {checking ? t('refreshingEllipsis') : t('refreshInbox')}
                     </>
                   )}
@@ -404,37 +422,42 @@ const EmailGenerator: React.FC<Props> = ({
           <div
             className={`inbox-section-wrapper${variant === 'inbox' ? ' inbox-section-wrapper--inbox hub-email-panel' : ''}`}
           >
-            {syncError && (
-              <div className="inbox-error-banner" role="alert">
-                <Zap size={14} /> {syncError}
-              </div>
-            )}
             {variant === 'inbox' ? (
               <motion.div
                 className="inbox-section email-inbox-flex"
+                role="region"
+                aria-label={t('recentMessages')}
+                data-empty={inbox.length === 0}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={tweenSurface}
               >
-                {/* Header Row - Matching Dashboard inbox-header-row */}
+                {/* Header Row - Matching Hub InboxList inbox-header-row */}
                 <div className="inbox-header-row email-inbox-header">
                   <div className="inbox-title-group">
-                    {/* Back Button - Circular for Navigation */}
-                    <motion.button
+                    <button
                       type="button"
                       className="action-icon email-back-btn"
                       onClick={onBack}
                       title={t('goBack')}
                       aria-label={t('goBackToDashboard')}
                     >
-                      <ChevronLeft size={18} />
-                    </motion.button>
-                    <Inbox size={22} />
-                    <span>{t('recentMessages')}</span>
-                    {inbox.length > 0 && <span className="inbox-count">{inbox.length}</span>}
+                      <ChevronLeft size={18} aria-hidden="true" />
+                    </button>
+                    <Inbox size={16} className="inbox-title-icon" aria-hidden="true" />
+                    <span className="inbox-title-text" role="heading" aria-level={2}>
+                      {t('recentMessages')}
+                    </span>
+                    {inbox.length > 0 && (
+                      <span
+                        className="inbox-count"
+                        aria-label={t('messagesCount', [String(inbox.length)])}
+                      >
+                        {inbox.length}
+                      </span>
+                    )}
                   </div>
-                  {/* Refresh: Just icon with tooltip, shows Syncing… when active */}
-                  <motion.button
+                  <button
                     type="button"
                     className="action-icon"
                     onClick={() => void checkInbox()}
@@ -443,9 +466,29 @@ const EmailGenerator: React.FC<Props> = ({
                     title={checking ? t('syncingEllipsis') : t('refreshInbox')}
                     aria-label={t('refreshInbox')}
                   >
-                    <RefreshCw size={16} className={checking ? 'spin' : ''} />
-                  </motion.button>
+                    <RefreshCw size={16} className={checking ? 'spin' : ''} aria-hidden="true" />
+                  </button>
                 </div>
+
+                {syncError && (
+                  <div className="hub-empty-state hub-empty-state--action" role="alert">
+                    <AlertCircle
+                      size={18}
+                      strokeWidth={1.7}
+                      color="var(--gf-coral)"
+                      aria-hidden="true"
+                    />
+                    <span className="hub-empty-text">{syncError}</span>
+                    <button
+                      type="button"
+                      className="view-all-btn"
+                      onClick={() => void checkInbox(true)}
+                      disabled={checking}
+                    >
+                      {checking ? t('retryingEllipsis') : t('retry')}
+                    </button>
+                  </div>
+                )}
 
                 {/* Announce meaningful inbox changes without making the full list live. */}
                 <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -522,15 +565,15 @@ const EmailGenerator: React.FC<Props> = ({
                                 </motion.button>
                               )}
                               {activationLink && (
-                                <motion.button
+                                <button
                                   type="button"
                                   className="link-badge"
                                   onClick={(e) => void openActivationLink(e, activationLink)}
                                   aria-label={t('openVerificationLinkAriaLabel')}
                                 >
                                   <span className="otp-badge-code">{t('openLink')}</span>
-                                  <ChevronRight size={12} />
-                                </motion.button>
+                                  <ChevronRight size={12} aria-hidden="true" />
+                                </button>
                               )}
                             </div>
                           </div>
@@ -568,10 +611,41 @@ const EmailGenerator: React.FC<Props> = ({
               </motion.div>
             ) : (
               <>
-                <div className="widget-label">
-                  <Inbox size={14} className="sf-icon" />
-                  {t('activeIdentity')}
+                <div className="inbox-header-row">
+                  <div className="inbox-title-group">
+                    <Inbox size={16} className="inbox-title-icon" aria-hidden="true" />
+                    <span className="inbox-title-text" role="heading" aria-level={2}>
+                      {t('recentMessages')}
+                    </span>
+                    {inbox.length > 0 && (
+                      <span
+                        className="inbox-count"
+                        aria-label={t('messagesCount', [String(inbox.length)])}
+                      >
+                        {inbox.length}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {syncError && (
+                  <div className="hub-empty-state hub-empty-state--action" role="alert">
+                    <AlertCircle
+                      size={18}
+                      strokeWidth={1.7}
+                      color="var(--gf-coral)"
+                      aria-hidden="true"
+                    />
+                    <span className="hub-empty-text">{syncError}</span>
+                    <button
+                      type="button"
+                      className="view-all-btn"
+                      onClick={() => void checkInbox(true)}
+                      disabled={checking}
+                    >
+                      {checking ? t('retryingEllipsis') : t('retry')}
+                    </button>
+                  </div>
+                )}
                 <div className="inbox-list-default">
                   {inbox.length > 0 ? (
                     inbox.slice(0, 50).map((item: Email) => {
@@ -641,15 +715,15 @@ const EmailGenerator: React.FC<Props> = ({
                                 </motion.button>
                               )}
                               {activationLink && (
-                                <motion.button
+                                <button
                                   type="button"
                                   className="link-badge"
                                   onClick={(e) => void openActivationLink(e, activationLink)}
                                   aria-label={t('openVerificationLinkAriaLabel')}
                                 >
                                   {t('verifyLink')}
-                                  <ChevronRight size={12} />
-                                </motion.button>
+                                  <ChevronRight size={12} aria-hidden="true" />
+                                </button>
                               )}
                             </div>
                           </div>

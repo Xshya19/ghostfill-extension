@@ -15,6 +15,7 @@ export function batch_linear_into(
 ): void;
 export function is_valid_explicit_code(candidate: string, context: string): boolean;
 export function is_subject_domain_token(code: string, subject: string): boolean;
+export function extract_explicit_verification_code(body: string): string | undefined;
 export function check_anti_patterns_fast(candidate: string, context: string): AntiPatternMatch;
 export function analyze_activation_url_fast(url: string): UrlVerificationResult;
 export function extract_code_from_url_fast(url: string): string | undefined;
@@ -457,6 +458,7 @@ export interface InitOutput {
   ) => void;
   readonly extract_code_from_url_fast: (a: number, b: number, c: number) => void;
   readonly extract_code_morph_char_ids: (a: number, b: number, c: number) => void;
+  readonly extract_explicit_verification_code: (a: number, b: number, c: number) => void;
   readonly fnv1a_hash: (a: number, b: number, c: number) => number;
   readonly generate_human_like_username: (a: number, b: number) => void;
   readonly ghostnet_version: (a: number) => void;

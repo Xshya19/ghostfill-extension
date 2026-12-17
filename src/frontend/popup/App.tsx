@@ -104,6 +104,14 @@ const App: React.FC = () => {
   const [aliasInitialTab, setAliasInitialTab] = useState<AliasPanelTab>('generator');
   const helpTriggerRef = useRef<HTMLElement | null>(null);
   const previousRouteRef = useRef({ view, isFirstTime });
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const routeChanged = previousRouteRef.current.view !== view;
@@ -113,7 +121,14 @@ const App: React.FC = () => {
       return;
     }
     const focusTimer = setTimeout(() => {
-      document.getElementById('main-content')?.focus();
+      const main = document.getElementById('main-content');
+      if (!main) {
+        return;
+      }
+      const active = document.activeElement;
+      if (!active || !main.contains(active) || active === main) {
+        main.focus({ preventScroll: true });
+      }
     }, 140);
     return () => clearTimeout(focusTimer);
   }, [view, isFirstTime]);
@@ -127,6 +142,7 @@ const App: React.FC = () => {
     return () => {
       if (toastTimeoutRef.current) {
         clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = null;
       }
     };
   }, []);
@@ -136,7 +152,11 @@ const App: React.FC = () => {
       if (toastTimeoutRef.current) {
         clearTimeout(toastTimeoutRef.current);
       }
-      toastTimeoutRef.current = setTimeout(() => setToast(null), duration);
+      toastTimeoutRef.current = setTimeout(() => {
+        toastTimeoutRef.current = null;
+        setToast(null);
+        setToastTone(undefined);
+      }, duration);
     },
     [setToast]
   );
@@ -144,6 +164,7 @@ const App: React.FC = () => {
   const dismissToast = useCallback(() => {
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
     }
     setToast(null);
     setToastTone(undefined);
@@ -177,7 +198,11 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (!showHelp && helpTriggerRef.current) {
-      helpTriggerRef.current.focus();
+      const trigger = helpTriggerRef.current;
+      helpTriggerRef.current = null;
+      if (trigger.isConnected) {
+        trigger.focus();
+      }
     }
   }, [showHelp]);
 
@@ -209,7 +234,7 @@ const App: React.FC = () => {
   const generateIdentity = useCallback(async () => {
     if (!navigator.onLine) {
       log.warn('Attempted to generate identity while offline');
-      showToast(t('offlineGenerateIdentity'));
+      showToast(t('offlineGenerateIdentity'), 'warning');
       return;
     }
 
@@ -234,6 +259,9 @@ const App: React.FC = () => {
         { action: 'GENERATE_EMAIL', ...(originUrl ? { payload: { originUrl } } : {}) },
         { timeout: 45_000 }
       );
+      if (!isMountedRef.current) {
+        return;
+      }
       if (
         res &&
         'email' in res &&
@@ -243,22 +271,25 @@ const App: React.FC = () => {
       ) {
         const email = res.email as EmailAccount;
         setEmailAccount(email);
-        showToast(t('newIdentityGenerated'));
+        showToast(t('newIdentityGenerated'), 'success');
       } else {
-        showToast(t('generationFailed'));
+        const responseError =
+          res && 'error' in res && typeof res.error === 'string' ? res.error : '';
+        if (res === null || /timeout/i.test(responseError)) {
+          showToast(t('serverTimeout'), 'danger');
+        } else {
+          showToast(t('generationFailed'), 'danger');
+        }
       }
     } catch (e: unknown) {
       log.error('Exception during identity generation:', e);
-      if (
-        (e instanceof Error && e.message === 'Timeout') ||
-        (e as { message?: string })?.message === 'Timeout'
-      ) {
-        showToast(t('serverTimeout'));
-      } else {
-        showToast(t('generationFailed'));
+      if (isMountedRef.current) {
+        showToast(t('generationFailed'), 'danger');
       }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [showToast, setLoading, setEmailAccount]);
 
@@ -503,10 +534,15 @@ const App: React.FC = () => {
       unsubscribe();
     };
   }, [
+    setSelectedRealProvider,
     setGmailConnected,
     setGmailProfile,
     setGmailBase,
     setGmailIsManual,
+    setZohoConnected,
+    setZohoProfile,
+    setMicrosoftConnected,
+    setMicrosoftProfile,
     setPreferredEmailType,
     setAliasHistory,
     setGmailInbox,
@@ -531,7 +567,7 @@ const App: React.FC = () => {
       setIsFirstTime(false);
       void generateIdentity();
     }
-  }, [generateIdentity]);
+  }, [generateIdentity, setIsFirstTime]);
 
   const handleOpenSettings = useCallback(() => {
     try {
@@ -557,7 +593,7 @@ const App: React.FC = () => {
     // network, so fail fast with a clear reason instead of a provider
     // timeout discovered seconds later.
     if (!isOnline) {
-      showToast(t('offlineReconnect'));
+      showToast(t('offlineReconnect'), 'warning');
       return;
     }
     void generateIdentity();
@@ -566,7 +602,7 @@ const App: React.FC = () => {
   const dismissOnboarding = handleDismissOnboarding;
 
   return (
-    <div className="app">
+    <div className="app" id="gf-modal-root">
       <a href="#main-content" className="skip-link">
         {t('skipToMainContent')}
       </a>
@@ -647,17 +683,18 @@ const App: React.FC = () => {
                       onClick={() => safeSetView('hub')}
                       aria-label={t('goBackToHub')}
                     >
-                      <ChevronLeft size={18} strokeWidth={2.5} />
+                      <ChevronLeft size={18} strokeWidth={2.5} aria-hidden="true" />
                     </button>
-                    <span className="header-title detail-view-title-text">
+                    <h1 className="header-title detail-view-title-text" style={{ margin: 0 }}>
                       {view === 'otp'
                         ? t('passcodeSync')
                         : view === 'aliases'
                           ? t('gmailAliasesTitle')
                           : t('vaultSettings')}
-                    </span>
+                    </h1>
                   </div>
                 </div>
+                <OfflineBanner online={isOnline} />
 
                 <div className="detail-content-scroll detail-view-content">
                   {view === 'password' && (
@@ -674,9 +711,8 @@ const App: React.FC = () => {
               </motion.div>
             )}
         </AnimatePresence>
-
-        <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
       </main>
+      <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
     </div>
   );
 };

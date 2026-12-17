@@ -80,7 +80,7 @@ const OFF_SCREEN = -9999;
 
 /** z-index safety margin */
 const Z_INDEX_BOOST = 100;
-const ABSOLUTE_MAX_Z = 2147483647;
+const ABSOLUTE_MAX_Z = 2147483645;
 
 // ═══════════════════════════════════════════════════════════════
 //  §1  T Y P E   D E F I N I T I O N S
@@ -121,6 +121,7 @@ interface MenuPositionConfig {
   readonly bottom: string;
   readonly left: string;
   readonly transformOrigin: string;
+  readonly placementY: 'top' | 'bottom';
 }
 
 interface FloatingButtonRuntimeMessage {
@@ -330,9 +331,16 @@ class SmartPositioner {
     }
     try {
       let max = 10000; // Safe baseline
-      const elements = document.body.children;
+      const elements = document.body?.children ?? [];
       for (let i = 0, len = elements.length; i < len; i++) {
         const el = elements[i] as HTMLElement;
+        if (
+          el.id === 'ghostfill-fab' ||
+          el.id === 'ghostfill-status-container' ||
+          el.tagName?.toLowerCase() === 'ghost-label'
+        ) {
+          continue;
+        }
         const style = window.getComputedStyle(el);
         const z = parseInt(style.zIndex, 10);
         if (!isNaN(z) && z > max && z < ABSOLUTE_MAX_Z) {
@@ -353,30 +361,40 @@ class SmartPositioner {
     menuWidth: number,
     menuHeight: number
   ): MenuPositionConfig {
-    const vh = window.innerHeight;
+    const vv = window.visualViewport;
+    const vvLeft = vv ? vv.offsetLeft : 0;
+    const vvTop = vv ? vv.offsetTop : 0;
+    const vw = vv ? vv.width : window.innerWidth;
+    const vh = vv ? vv.height : window.innerHeight;
+    const vvRight = vvLeft + vw;
+    const vvBottom = vvTop + vh;
     const m = VIEWPORT_MARGIN;
 
-    let top = `${buttonRect.height + 8}px`;
-    let right = '0';
-    let bottom = 'auto';
-    let left = 'auto';
-    let transformOrigin = 'top right';
+    const spaceBelow = vvBottom - buttonRect.bottom - m;
+    const spaceAbove = buttonRect.top - vvTop - m;
+    const openAbove = spaceBelow < menuHeight && spaceAbove > spaceBelow;
 
-    // Not enough space below → open above
-    if (buttonRect.bottom + menuHeight + m > vh) {
-      top = 'auto';
-      bottom = `${buttonRect.height + 8}px`;
-      transformOrigin = 'bottom right';
-    }
+    const top = openAbove ? 'auto' : `${buttonRect.height + 8}px`;
+    const bottom = openAbove ? `${buttonRect.height + 8}px` : 'auto';
+    const placementY: 'top' | 'bottom' = openAbove ? 'top' : 'bottom';
+
+    let right = '0';
+    let left = 'auto';
 
     // Not enough space to the left → open towards right
-    if (buttonRect.right - menuWidth < m) {
+    if (buttonRect.right - menuWidth < vvLeft + m) {
       right = 'auto';
       left = '0';
-      transformOrigin = top !== 'auto' ? 'top left' : 'bottom left';
+      if (buttonRect.left + menuWidth > vvRight - m) {
+        left = `${Math.max(vvLeft + m - buttonRect.left, vvRight - m - menuWidth - buttonRect.left)}px`;
+      }
     }
 
-    return { top, right, bottom, left, transformOrigin };
+    const horizontalOrigin = left !== 'auto' ? 'left' : 'right';
+    const verticalOrigin = placementY === 'top' ? 'bottom' : 'top';
+    const transformOrigin = `${verticalOrigin} ${horizontalOrigin}`;
+
+    return { top, right, bottom, left, transformOrigin, placementY };
   }
 }
 
@@ -525,6 +543,8 @@ export class FloatingButton {
   private pageAnalysisHref = '';
   private destroyed = false;
   private primaryActionInFlight = false;
+  private suppressNextFocusTooltip = false;
+  private suppressFocusInReopen = false;
   private presenter: SmartFabPresenter | null = null;
 
   // ── Cache ────────────────────────────────────────────────
@@ -542,6 +562,8 @@ export class FloatingButton {
   private hideTimeout: ReturnType<typeof setTimeout> | null = null;
   private tooltipTimeout: ReturnType<typeof setTimeout> | null = null;
   private stateResetTimeout: ReturnType<typeof setTimeout> | null = null;
+  private menuCloseTimeout: ReturnType<typeof setTimeout> | null = null;
+  private menuCloseTransitionHandler: ((e: TransitionEvent) => void) | null = null;
 
   // ── Scroll & Resize ──────────────────────────────────────
   private scrollRafId: number | null = null;
@@ -582,7 +604,7 @@ export class FloatingButton {
       host: this.container!,
       size: BUTTON_SIZE_PX.normal,
       gateOptions: () => ({
-        enabled: this.isEnabled,
+        enabled: this.isEnabled && !this.suppressFocusInReopen,
         pageSignals: this.getCachedPageAnalysis(),
         classify: (el) => {
           const type = classifyField(el as HTMLInputElement);
@@ -595,8 +617,18 @@ export class FloatingButton {
         this.setMode(decision.mode);
       },
       onPlace: (placement) => this.applyPlacement(placement),
-      onHide: () => this.setState('hidden'),
-      onEscapeBeforeDismiss: () => this.closeMenuToIdle(),
+      onHide: (cause) => {
+        const shouldRestore =
+          cause === 'dismissed' &&
+          (Boolean(this.shadowRoot?.activeElement) ||
+            this.isEventInsideFab(getDeepActiveElement()));
+        const fieldToRestore = shouldRestore
+          ? (this.currentFieldRef?.deref() ?? this.currentField)
+          : null;
+        this.setState('hidden');
+        this.restoreFocusToField(fieldToRestore);
+      },
+      onEscapeBeforeDismiss: () => this.handleEscapeBeforeDismiss(),
       onDecision: (decision, field) => {
         log.debug('[fab-gate]', {
           presence: decision.presence,
@@ -890,7 +922,9 @@ export class FloatingButton {
     this.hideTooltip();
     this.clearStatusTooltip();
     this.closeMenuSilent();
-    if (!this.isCurrentFieldFocused()) {
+    setHTML(this.button, IconSystem.get(this.mode));
+    this.button.classList.remove('gf-loading', 'gf-success', 'gf-error');
+    if (!this.isFocusOnFieldOrFab()) {
       return;
     }
     this.ensureContainerAttached();
@@ -899,8 +933,6 @@ export class FloatingButton {
     this.container.style.setProperty('pointer-events', 'auto', 'important');
     this.currentField?.setAttribute('data-ghostfill-fab-active', '');
     this.refreshZIndex();
-    setHTML(this.button, IconSystem.get(this.mode));
-    this.button.classList.remove('gf-loading', 'gf-success', 'gf-error');
     this.applyModeChrome();
     this.cancelHideTimer();
   }
@@ -973,8 +1005,8 @@ export class FloatingButton {
     this.stateResetTimeout = setTimeout(() => {
       this.stateResetTimeout = null;
       this.clearStatusTooltip();
-      // Keep FAB visible if the user is still in the form field
-      if (this.isCurrentFieldFocused()) {
+      // Keep FAB visible if the user is still in the form field or FAB Shadow DOM
+      if (this.isFocusOnFieldOrFab()) {
         this.setState('idle');
       } else {
         this.setState('hidden');
@@ -986,7 +1018,7 @@ export class FloatingButton {
     if (!this.button) {
       return;
     }
-    if (this.isCurrentFieldFocused()) {
+    if (this.isFocusOnFieldOrFab()) {
       this.ensureContainerAttached();
       this.container?.style.setProperty('display', 'block', 'important');
       this.container?.style.setProperty('visibility', 'visible', 'important');
@@ -1010,7 +1042,7 @@ export class FloatingButton {
     if (!this.button) {
       return;
     }
-    if (this.isCurrentFieldFocused()) {
+    if (this.isFocusOnFieldOrFab()) {
       this.ensureContainerAttached();
       this.container?.style.setProperty('display', 'block', 'important');
       this.container?.style.setProperty('visibility', 'visible', 'important');
@@ -1053,16 +1085,41 @@ export class FloatingButton {
     }
   }
 
-  private isCurrentFieldFocused(): boolean {
+  private isFocusOnFieldOrFab(): boolean {
     const field = this.currentFieldRef?.deref() ?? this.currentField;
     if (!field || !field.isConnected) {
       return false;
+    }
+    if (this.shadowRoot?.activeElement) {
+      return true;
     }
     const active = getDeepActiveElement();
     if (!active) {
       return false;
     }
-    return active === field || field.contains(active);
+    return active === field || field.contains(active) || this.isEventInsideFab(active);
+  }
+
+  private isCurrentFieldFocused(): boolean {
+    return this.isFocusOnFieldOrFab();
+  }
+
+  private restoreFocusToField(field: HTMLElement | null): void {
+    if (!field || !field.isConnected) {
+      return;
+    }
+    this.suppressFocusInReopen = true;
+    try {
+      field.focus({ preventScroll: true });
+    } catch {
+      try {
+        field.focus();
+      } catch {
+        /* ignore */
+      }
+    } finally {
+      this.suppressFocusInReopen = false;
+    }
   }
 
   private ensureContainerAttached(): void {
@@ -1097,7 +1154,7 @@ export class FloatingButton {
     this.container.id = 'ghostfill-fab';
     this.container.setAttribute('data-theme', resolveTheme(this.themeMode));
     const zIndex = SmartPositioner.getMaxZIndex();
-    this.container.style.cssText = `position:fixed;z-index:${zIndex};display:none;pointer-events:auto;`;
+    this.container.style.cssText = `position:fixed;z-index:${zIndex};display:none !important;pointer-events:auto;`;
 
     this.shadowRoot = this.container.attachShadow({ mode: 'closed' });
 
@@ -1128,6 +1185,10 @@ export class FloatingButton {
     optics.style.cssText = 'position:absolute;pointer-events:none;overflow:hidden';
     const filter = document.createElementNS(svgNs, 'filter');
     filter.setAttribute('id', 'gf-fab-optic');
+    filter.setAttribute('x', '0%');
+    filter.setAttribute('y', '0%');
+    filter.setAttribute('width', '100%');
+    filter.setAttribute('height', '100%');
     filter.setAttribute('color-interpolation-filters', 'sRGB');
     const map = document.createElementNS(svgNs, 'feImage');
     map.setAttribute('href', glassIconMap);
@@ -1307,6 +1368,10 @@ export class FloatingButton {
       }
     });
     this.button.addEventListener('focus', () => {
+      if (this.suppressNextFocusTooltip) {
+        this.suppressNextFocusTooltip = false;
+        return;
+      }
       if (this.button?.matches(':focus-visible')) {
         this.showTooltip(true);
       }
@@ -1328,10 +1393,13 @@ export class FloatingButton {
           });
           break;
         case 'Escape':
-          if (this.closeMenuToIdle()) {
+          if (this.closeMenuToIdle() || this.dismissHoverTooltip()) {
             e.preventDefault();
+            e.stopPropagation();
           } else {
-            this.setState('hidden');
+            e.preventDefault();
+            e.stopPropagation();
+            this.dismissFromFab();
           }
           break;
         case 'ArrowDown':
@@ -1478,6 +1546,12 @@ export class FloatingButton {
       return;
     }
 
+    this.cancelPendingMenuClear();
+    this.menu.setAttribute('role', 'menu');
+    this.menu.setAttribute('aria-label', 'GhostFill actions');
+    this.menu.removeAttribute('aria-labelledby');
+    this.menu.removeAttribute('aria-describedby');
+
     const analysis = this.getPageAnalysis();
     const actions = ContextualMenu.buildActions(analysis, this.mode);
 
@@ -1508,15 +1582,18 @@ export class FloatingButton {
       });
     });
 
-    // Position
+    // Position using measured menu geometry
     if (this.button) {
       const rect = this.button.getBoundingClientRect();
-      const pos = SmartPositioner.calculateMenuPosition(rect, 240, 320);
+      const menuWidth = this.menu.offsetWidth || 236;
+      const menuHeight = Math.min(420, this.menu.scrollHeight || 320);
+      const pos = SmartPositioner.calculateMenuPosition(rect, menuWidth, menuHeight);
       this.menu.style.top = pos.top;
       this.menu.style.right = pos.right;
       this.menu.style.bottom = pos.bottom;
       this.menu.style.left = pos.left;
       this.menu.style.transformOrigin = pos.transformOrigin;
+      this.menu.dataset.placementY = pos.placementY;
     }
 
     this.menu.classList.add('gf-menu-open');
@@ -1587,30 +1664,114 @@ export class FloatingButton {
     this.menu.addEventListener('keydown', handler);
   }
 
+  private dismissHoverTooltip(): boolean {
+    if (
+      !this.tooltip?.classList.contains('gf-tooltip-visible') ||
+      this.tooltip.getAttribute('role') !== 'tooltip'
+    ) {
+      return false;
+    }
+    this.hideTooltip();
+    if (this.state === 'hovering') {
+      this.state = 'idle';
+    }
+    return true;
+  }
+
+  private handleEscapeBeforeDismiss(): boolean {
+    if (this.closeMenuToIdle()) {
+      return true;
+    }
+    if (this.dismissHoverTooltip()) {
+      return true;
+    }
+    return false;
+  }
+
+  private dismissFromFab(): void {
+    const shouldRestore =
+      Boolean(this.shadowRoot?.activeElement) || this.isEventInsideFab(getDeepActiveElement());
+    const fieldToRestore = shouldRestore
+      ? (this.currentFieldRef?.deref() ?? this.currentField)
+      : null;
+    if (this.presenter) {
+      this.presenter.dismiss();
+    } else {
+      this.setState('hidden');
+    }
+    this.restoreFocusToField(fieldToRestore);
+  }
+
+  private cancelPendingMenuClear(): void {
+    if (this.menuCloseTimeout !== null) {
+      clearTimeout(this.menuCloseTimeout);
+      this.menuCloseTimeout = null;
+    }
+    if (this.menu && this.menuCloseTransitionHandler) {
+      this.menu.removeEventListener('transitionend', this.menuCloseTransitionHandler);
+      this.menuCloseTransitionHandler = null;
+    }
+  }
+
+  private focusButtonWithoutTooltip(): void {
+    if (!this.button) {
+      return;
+    }
+    this.suppressNextFocusTooltip = true;
+    try {
+      this.button.focus();
+    } finally {
+      this.suppressNextFocusTooltip = false;
+    }
+  }
+
   /** Close the quick-actions menu back to idle and restore focus to the trigger button. */
   private closeMenuToIdle(): boolean {
     if (this.state !== 'menu-open') {
       return false;
     }
     this.setState('idle');
-    this.button?.focus();
+    this.focusButtonWithoutTooltip();
     return true;
   }
 
   private closeMenuSilent(): void {
-    if (this.menu) {
-      if (this.menuKeyboardHandler) {
-        this.menu.removeEventListener('keydown', this.menuKeyboardHandler);
-        this.menuKeyboardHandler = null;
-      }
-      this.menu.classList.remove('gf-menu-open');
-      this.menu.setAttribute('role', 'menu');
-      this.menu.setAttribute('aria-label', 'GhostFill actions');
-      this.menu.removeAttribute('aria-labelledby');
-      this.menu.removeAttribute('aria-describedby');
-      this.button?.setAttribute('aria-expanded', 'false');
-      clearHTML(this.menu);
+    if (!this.menu) {
+      return;
     }
+    if (this.menuKeyboardHandler) {
+      this.menu.removeEventListener('keydown', this.menuKeyboardHandler);
+      this.menuKeyboardHandler = null;
+    }
+    this.cancelPendingMenuClear();
+    const wasOpen = this.menu.classList.contains('gf-menu-open');
+    this.menu.classList.remove('gf-menu-open');
+    this.menu.setAttribute('role', 'menu');
+    this.menu.setAttribute('aria-label', 'GhostFill actions');
+    this.menu.removeAttribute('aria-labelledby');
+    this.menu.removeAttribute('aria-describedby');
+    this.button?.setAttribute('aria-expanded', 'false');
+
+    if (!wasOpen || !this.menu.hasChildNodes() || this.destroyed) {
+      clearHTML(this.menu);
+      return;
+    }
+
+    const menu = this.menu;
+    const finishClear = (): void => {
+      this.cancelPendingMenuClear();
+      if (!this.destroyed && !menu.classList.contains('gf-menu-open')) {
+        clearHTML(menu);
+      }
+    };
+    const onTransitionEnd = (e: TransitionEvent): void => {
+      if (e.target === menu && (e.propertyName === 'opacity' || e.propertyName === 'visibility')) {
+        finishClear();
+      }
+    };
+    this.menuCloseTransitionHandler = onTransitionEnd;
+    menu.addEventListener('transitionend', onTransitionEnd);
+    this.menuCloseTimeout = setTimeout(finishClear, 220);
   }
 
   private openClearFieldsConfirmation(): void {
@@ -1663,7 +1824,7 @@ export class FloatingButton {
 
     if (actionId === 'cancel-clear-fields') {
       this.setState('idle');
-      this.button?.focus();
+      this.focusButtonWithoutTooltip();
       return;
     }
 
@@ -1704,14 +1865,16 @@ export class FloatingButton {
 
         case 'hide-here':
           this.presenter?.muteHost();
-          this.setState('hidden');
+          if (this.state !== 'hidden') {
+            this.setState('hidden');
+          }
           break;
 
         case 'settings':
           safeSendMessage({ action: 'OPEN_OPTIONS' }).catch((error) => {
             log.warn('Failed to open options', error);
           });
-          this.setState('hidden');
+          this.hide();
           break;
 
         default:
@@ -2063,9 +2226,13 @@ export class FloatingButton {
     this.tooltip.style.top = '';
     this.tooltip.style.bottom = '';
     const rect = this.tooltip.getBoundingClientRect();
-    const shift = Math.max(8 - rect.left, Math.min(0, window.innerWidth - 8 - rect.right));
+    const vv = window.visualViewport;
+    const vvLeft = vv ? vv.offsetLeft : 0;
+    const vvTop = vv ? vv.offsetTop : 0;
+    const vvRight = vv ? vv.offsetLeft + vv.width : window.innerWidth;
+    const shift = Math.max(vvLeft + 8 - rect.left, Math.min(0, vvRight - 8 - rect.right));
     this.tooltip.style.setProperty('--gf-tooltip-shift', `${shift}px`);
-    if (rect.top < 8) {
+    if (rect.top < vvTop + 8) {
       this.tooltip.style.top = 'calc(100% + 12px)';
       this.tooltip.style.bottom = 'auto';
     }
@@ -2289,6 +2456,7 @@ ${fabStyles}`;
 
   private cancelAllTimers(): void {
     this.cancelHideTimer();
+    this.cancelPendingMenuClear();
     if (this.tooltipTimeout !== null) {
       clearTimeout(this.tooltipTimeout);
       this.tooltipTimeout = null;
@@ -2334,7 +2502,12 @@ ${fabStyles}`;
   }
 
   hide(): void {
-    this.setState('hidden');
+    if (this.presenter?.currentField) {
+      this.presenter.handleFocusIn(null);
+    }
+    if (this.state !== 'hidden') {
+      this.setState('hidden');
+    }
   }
 
   isVisible(): boolean {

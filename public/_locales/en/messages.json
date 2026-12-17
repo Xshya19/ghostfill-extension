@@ -11,7 +11,7 @@
     "message": "Email"
   },
   "syncingIdentity": {
-    "message": "Syncing identity..."
+    "message": "Syncing identity…"
   },
   "noEmailAddressYet": {
     "message": "No email address yet"
@@ -20,7 +20,7 @@
     "message": "Password"
   },
   "generatingPassword": {
-    "message": "Generating..."
+    "message": "Generating…"
   },
   "passwordNotGenerated": {
     "message": "Generate one when you need it"
@@ -62,28 +62,28 @@
     "message": "Inbox"
   },
   "fullInbox": {
-    "message": "View All"
+    "message": "View all"
   },
   "scanning": {
-    "message": "Scanning..."
+    "message": "Scanning…"
   },
   "listening": {
-    "message": "Listening for messages..."
+    "message": "Listening for messages…"
   },
   "activeIdentity": {
-    "message": "Active Identity"
+    "message": "Active identity"
   },
   "secureInbox": {
-    "message": "Secure Inbox"
+    "message": "Secure inbox"
   },
   "identityRequired": {
-    "message": "Identity Required"
+    "message": "Identity required"
   },
   "generateIdentityMessage": {
     "message": "Generate a secure ghost identity to access your encrypted inbox."
   },
   "generateIdentity": {
-    "message": "Generate Identity"
+    "message": "Generate identity"
   },
   "newIdentityGenerated": {
     "message": "New identity generated!"
@@ -95,13 +95,13 @@
     "message": "Generation failed. Please try again."
   },
   "helpTitle": {
-    "message": "How GhostFill Works"
+    "message": "How GhostFill works"
   },
   "helpDescription": {
     "message": "GhostFill creates temporary disposable emails and strong secure passwords to protect your privacy online. Generate a new identity to get started."
   },
   "dismiss": {
-    "message": "Got it!"
+    "message": "Got it"
   },
   "vaultSettings": {
     "message": "Password generator"
@@ -126,19 +126,19 @@
     "message": "Your privacy shield for the web."
   },
   "onboardingFeature1": {
-    "message": "Disposable Emails"
+    "message": "Disposable emails"
   },
   "onboardingFeature1Sub": {
     "message": "Instantly create temporary email addresses"
   },
   "onboardingFeature2": {
-    "message": "Strong Passwords"
+    "message": "Strong passwords"
   },
   "onboardingFeature2Sub": {
     "message": "Generate cryptographically secure passwords"
   },
   "onboardingFeature3": {
-    "message": "OTP Auto-fill"
+    "message": "OTP auto-fill"
   },
   "onboardingFeature3Sub": {
     "message": "Automatically detect and fill verification codes"
@@ -327,7 +327,7 @@
     "message": "Create site-specific aliases and sync OTP emails from your Gmail account."
   },
   "connecting": { "message": "Connecting…" },
-  "gmailAliasLabel": { "message": "Gmail Alias" },
+  "gmailAliasLabel": { "message": "Gmail alias" },
   "connectedBadge": { "message": "Connected" },
   "gmailConnectedNoAddress": { "message": "Gmail connected; no active address is available." },
   "clickToCopy": { "message": "Click to copy: $1" },
@@ -339,7 +339,7 @@
   "disconnectAccount": { "message": "Disconnect account" },
   "disconnectEmailAccount": { "message": "Disconnect email account" },
   "aliasTracker": { "message": "Alias tracker" },
-  "clearAllLabel": { "message": "Clear All" },
+  "clearAllLabel": { "message": "Clear all" },
   "noAliasesTrackedYet": { "message": "No aliases tracked yet" },
   "noAliasesTrackedYetPeriod": { "message": "No aliases tracked yet." },
   "generalFallback": { "message": "general" },
@@ -385,7 +385,7 @@
   "popupRenderFailed": {
     "message": "The popup interface failed to render. Reset the interface to reload GhostFill."
   },
-  "resetInterface": { "message": "Reset Interface" },
+  "resetInterface": { "message": "Reset interface" },
   "openSettings": { "message": "Open settings" },
   "openHelpCenter": { "message": "Open help center" },
   "helpCenterTitle": { "message": "Help center (guides & FAQ)" },
@@ -394,7 +394,7 @@
   "likelyExpired": { "message": "Likely expired" },
   "expiringIn": { "message": "Expiring in " },
   "estExpiryIn": { "message": "Est. expiry in " },
-  "realTimeSync": { "message": "Real-time Sync" },
+  "realTimeSync": { "message": "Real-time sync" },
   "directSource": { "message": "Direct" },
   "verificationCodeCopied": { "message": "Verification code copied" },
   "otpActivePageUnavailable": {
@@ -431,8 +431,8 @@
   "generateNewPassword": { "message": "Generate new password" },
   "generateNewSecurePassword": { "message": "Generate new secure password" },
   "expiresIn": { "message": "Expires in $1" },
-  "websiteDomain": { "message": "Website Domain" },
-  "copiedExclamation": { "message": "Copied!" },
+  "websiteDomain": { "message": "Website domain" },
+  "copiedExclamation": { "message": "Copied" },
   "combinedDotPlus": { "message": "Combined dot + plus" },
   "enterDomainAbove": { "message": "Enter a domain above" },
   "aliasWillAppear": { "message": "Your alias will appear here instantly" },
@@ -440,9 +440,9 @@
   "toCopySuffix": { "message": " to copy." },
   "enterDomainFirst": { "message": "Enter a domain first" },
   "aliasCopied": { "message": "Alias copied" },
-  "failedToFetch": { "message": "Failed to fetch" },
+  "failedToFetch": { "message": "Couldn't load inbox" },
   "networkError": { "message": "Network error" },
-  "failedToLoadMessage": { "message": "Failed to load message" },
+  "failedToLoadMessage": { "message": "Couldn't load message" },
   "signInFailed": { "message": "Sign-in failed" },
   "genericError": { "message": "Error" },
   "disconnected": { "message": "Disconnected" },
@@ -455,19 +455,19 @@
   "connectWithGoogle": { "message": "Connect with Google" },
   "loadingEllipsis": { "message": "Loading…" },
   "disconnect": { "message": "Disconnect" },
-  "failedToGeneratePassword": { "message": "Failed to generate password" },
+  "failedToGeneratePassword": { "message": "Couldn't generate password" },
   "noEmailGenerateFirst": { "message": "No email address yet — generate one first" },
   "pleaseWaitGenerateEmail": { "message": "Please wait before generating a new email" },
-  "failedGenerateEmail": { "message": "Failed to generate email. Please try again." },
+  "failedGenerateEmail": { "message": "Couldn't generate email. Please try again." },
   "noWebLink": { "message": "This message has no web link to open." },
-  "couldNotLoadMessage": { "message": "Could not load message" },
+  "couldNotLoadMessage": { "message": "Couldn't load message" },
   "noActiveEmailAccount": { "message": "No active email account" },
-  "tempMailActive": { "message": "Temp Mail active: $1" },
-  "tempMailTabActive": { "message": "Temp Mail tab active — generate a temp address to fill" },
+  "tempMailActive": { "message": "Temp mail active: $1" },
+  "tempMailTabActive": { "message": "Temp mail tab active — generate a temp address to fill" },
   "gmailActive": { "message": "Gmail active: $1" },
   "gmailActiveConnect": { "message": "Gmail active — connect your account" },
   "gmailDisconnected": { "message": "Gmail disconnected" },
-  "failedDisconnectGmail": { "message": "Failed to disconnect Gmail" },
+  "failedDisconnectGmail": { "message": "Couldn't disconnect Gmail" },
   "connectedWithEmail": { "message": "Connected: $1" },
   "confirmGenerateEmailTitle": { "message": "Generate a new email?" },
   "confirmGenerateEmailMessage": {
@@ -494,8 +494,8 @@
   "messagesInInboxMany": { "message": "$1 messages in inbox" },
   "noMessagesInInbox": { "message": "No messages in inbox" },
   "unread": { "message": "Unread" },
-  "verifyLink": { "message": "Verify Link" },
-  "inboxIsEmpty": { "message": "Inbox is Empty" },
+  "verifyLink": { "message": "Verify link" },
+  "inboxIsEmpty": { "message": "Inbox is empty" },
   "messagesWillAppear": { "message": "Messages will appear here when received." },
   "newEmailButton": { "message": "New email" },
   "tabGeneral": { "message": "General" },
@@ -685,12 +685,36 @@
   "refresh": { "message": "Refresh" },
   "loadingInboxEllipsis": { "message": "Loading inbox…" },
   "copyAliasFromGenerator": { "message": "Copy an alias from the generator" },
-  "failedFetchGmailInbox": { "message": "Failed to fetch Gmail inbox" },
+  "failedFetchGmailInbox": { "message": "Couldn't load Gmail inbox" },
   "codeLabel": { "message": "Code" },
   "closeSearch": { "message": "Close search" },
   "serviceWorkerNoSettings": { "message": "Service worker returned no settings" },
-  "driftzNotePart1": { "message": "Driftz uses " },
+  "emailContentCopied": { "message": "Email content copied" },
+  "couldNotOpenActivationLink": { "message": "Couldn't open the activation link." },
+  "closeMessage": { "message": "Close message" },
+  "loadingMessageEllipsis": { "message": "Loading message…" },
+  "openVerificationLinkOnHost": { "message": "Open verification link on $1" },
+  "emailContentTitle": { "message": "Email content" },
+  "noContentAvailable": { "message": "No content available." },
+  "showLess": { "message": "Show less" },
+  "showFullMessageChars": { "message": "Show full message ($1 chars)" },
+  "remoteImagesBlockedPrivacy": { "message": "Remote images blocked for privacy" },
+  "emailFormat": { "message": "Email format" },
+  "viewFormattedEmail": { "message": "View formatted email" },
+  "formattedLabel": { "message": "Formatted" },
+  "viewPlainText": { "message": "View plain text" },
+  "textLabel": { "message": "Text" },
+  "messageCopied": { "message": "Message copied" },
+  "copyMessageText": { "message": "Copy message text" },
+  "copyMessage": { "message": "Copy message" },
+  "codeCopiedShort": { "message": "Code copied" },
+  "copyCodeValue": { "message": "Copy $1" },
+  "driftzNotePart1": { "message": "Driftz uses" },
   "driftzNotePart2": {
     "message": "by default. GhostFill checks the returned domain and retries when needed. Site acceptance can vary."
-  }
+  },
+  "autoConfirmLinksRiskNote": {
+    "message": "Security note: Automatically opens detected email links in a background tab without an extra click. Turn off to review link destinations first."
+  },
+  "gmailClientIdUnsaved": { "message": "Unsaved changes" }
 }

@@ -48,16 +48,16 @@ export const tweenOut: Transition = {
 
 export const viewFade: Variants = {
   // Keep labels at their original size during the short view transition.
-  initial: { opacity: 0, y: 6 },
+  initial: { opacity: 0, transform: 'translateY(6px)' },
   animate: {
     opacity: 1,
-    y: 0,
-    transition: { duration: 0.17, ease: [0.16, 1, 0.3, 1] },
+    transform: 'translateY(0px)',
+    transition: { duration: 0.14, ease: [0.16, 1, 0.3, 1] },
   },
   exit: {
     opacity: 0,
-    y: -4,
-    transition: { duration: 0.11, ease: [0.16, 1, 0.3, 1] },
+    transform: 'translateY(-4px)',
+    transition: { duration: 0.1, ease: [0.16, 1, 0.3, 1] },
   },
 };
 
@@ -426,10 +426,17 @@ export const Modal: React.FC<ModalProps> = ({
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
             onClick={(e) => e.stopPropagation()}
-            initial={{ opacity: 0, scale: 0.95, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={tweenSurface}
+            initial={{ opacity: 0, transform: 'translateY(8px) scale(0.96)' }}
+            animate={{
+              opacity: 1,
+              transform: 'translateY(0px) scale(1)',
+              transition: tweenSurface,
+            }}
+            exit={{
+              opacity: 0,
+              transform: 'translateY(8px) scale(0.96)',
+              transition: tweenOut,
+            }}
           >
             {title && (
               <h2 id={generatedTitleId} className="gf-modal__title">
@@ -612,6 +619,13 @@ export const Tooltip: React.FC<TooltipProps> = ({
     onBlur: (e: React.FocusEvent<HTMLElement>) => {
       setOpen(false);
       children.props.onBlur?.(e);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === 'Escape' && open) {
+        e.stopPropagation();
+        setOpen(false);
+      }
+      children.props.onKeyDown?.(e);
     },
   });
 

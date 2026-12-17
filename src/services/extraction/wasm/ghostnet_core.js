@@ -243,6 +243,29 @@ export function is_subject_domain_token(code, subject) {
 }
 
 /**
+ * @param {string} body
+ * @returns {string | undefined}
+ */
+export function extract_explicit_verification_code(body) {
+  try {
+    const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+    const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.extract_explicit_verification_code(retptr, ptr0, len0);
+    var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+    var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+    let v2;
+    if (r0 !== 0) {
+      v2 = getStringFromWasm0(r0, r1).slice();
+      wasm.__wbindgen_export_0(r0, r1 * 1, 1);
+    }
+    return v2;
+  } finally {
+    wasm.__wbindgen_add_to_stack_pointer(16);
+  }
+}
+
+/**
  * @param {string} candidate
  * @param {string} context
  * @returns {AntiPatternMatch}

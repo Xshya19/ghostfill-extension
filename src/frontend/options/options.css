@@ -8,6 +8,8 @@
 
 html {
   scrollbar-gutter: stable;
+  scroll-padding-top: 86px;
+  scroll-padding-bottom: 84px;
 }
 
 html:has(.options-app [aria-modal='true']) {
@@ -24,7 +26,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   color: var(--gf-ink);
   font: 14px/1.5 var(--gf-font-body);
   -webkit-font-smoothing: antialiased;
@@ -47,7 +49,7 @@ button {
 }
 
 :focus-visible {
-  outline: var(--gf-ring-width) solid var(--gf-primary);
+  outline: var(--gf-ring-width) solid var(--gf-focus-ring-color, var(--gf-primary));
   outline-offset: var(--gf-ring-offset);
 }
 
@@ -126,7 +128,8 @@ button {
 .header-content {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   width: min(100%, 1160px);
   min-height: 66px;
   margin: 0 auto;
@@ -343,10 +346,15 @@ button {
   scroll-margin-top: 86px;
 }
 
+.options-main :is(button, input, select, textarea, a, [tabindex]) {
+  scroll-margin-top: 90px;
+  scroll-margin-bottom: 84px;
+}
+
 /* Pointer navigation gets a small arrival cue; arrow keys and shortcuts
    switch sections immediately so repeated navigation never queues motion. */
 .options-page-content[data-motion='pointer'] {
-  animation: gf-options-page-in 160ms var(--gf-ease) both;
+  animation: gf-options-page-in 160ms var(--gf-ease) backwards;
 }
 
 @keyframes gf-options-page-in {
@@ -354,9 +362,10 @@ button {
     opacity: 0.86;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -393,6 +402,11 @@ button {
   border: 1px solid var(--gf-line);
   background: var(--gf-card);
   box-shadow: none;
+}
+
+.settings-section:has(.gf-custom-select[data-open='true']) {
+  position: relative;
+  z-index: 25;
 }
 
 .settings-section > h3 {
@@ -538,8 +552,8 @@ button {
 .options-app select:focus-visible,
 .options-app textarea:focus-visible,
 .gf-custom-select-trigger:focus-visible {
-  border-color: var(--gf-primary);
-  outline: 2px solid var(--gf-primary);
+  border-color: var(--gf-focus-ring-color, var(--gf-primary));
+  outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary));
   outline-offset: 2px;
 }
 
@@ -575,6 +589,7 @@ button {
 .password-character-error {
   margin: 0 0 15px;
   padding: 10px 12px;
+  border: 1px solid rgba(var(--gf-coral-rgb), 0.35);
   border-radius: 10px;
   background: var(--gf-danger-soft);
   color: var(--gf-coral-text);
@@ -702,6 +717,7 @@ button {
     opacity: 0;
     transform: translateY(var(--gf-select-enter-y)) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -915,13 +931,10 @@ button {
   color: var(--gf-coral-text);
 }
 
-.save-btn--saved {
+.options-app .gf-btn.save-btn--saved,
+.options-app .gf-btn.save-btn--saved:hover:not(:disabled) {
   background: var(--gf-success-fill);
-  color: var(--gf-on-success);
-}
-
-.options-app .save-btn--saved:hover:not(:disabled) {
-  background: var(--gf-success-fill);
+  border-color: var(--gf-success-fill);
   color: var(--gf-on-success);
 }
 
@@ -1174,6 +1187,7 @@ button {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -1205,6 +1219,7 @@ button {
     opacity: 0;
     transform: translateY(8px) scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1348,7 +1363,9 @@ button.options-save-indicator:hover {
 }
 
 .command-palette-item-label {
-  flex: 0 0 100px;
+  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 150px;
   color: var(--gf-ink);
   font-size: 13px;
   font-weight: 600;
@@ -1406,6 +1423,10 @@ button.options-save-indicator:hover {
 }
 
 @media (max-width: 860px) {
+  html {
+    scroll-padding-top: 132px;
+  }
+
   .dashboard-layout {
     display: block;
     margin-top: 0;
@@ -1422,6 +1443,21 @@ button.options-save-indicator:hover {
     padding: 6px 16px;
     border-width: 0 0 1px;
     border-radius: 0;
+    scrollbar-width: thin;
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0,
+      #000 14px,
+      #000 calc(100% - 18px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0,
+      #000 14px,
+      #000 calc(100% - 18px),
+      transparent 100%
+    );
   }
 
   .settings-tablist,
@@ -1529,8 +1565,24 @@ button.options-save-indicator:hover {
 
   .setting-item > .email-service-select,
   .setting-item > .gf-custom-select,
-  .setting-item > input:not([type='number']) {
+  .setting-item > input:not([type='number']),
+  .setting-item > .gf-btn,
+  .setting-item > .import-btn {
     grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .setting-item > .email-service-select,
+  .setting-item > .gf-custom-select,
+  .setting-item > input:not([type='number']) {
+    justify-self: stretch;
+  }
+
+  .gf-custom-select-panel {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   .setting-item > .field-error {
@@ -1581,9 +1633,13 @@ button.options-save-indicator:hover {
   .options-app *,
   .options-app *::before,
   .options-app *::after {
-    transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  .options-app :is(button, input, a, .toggle-slider, .gf-custom-select-chevron) {
+    transition-property: opacity, background-color, border-color, color;
+    transition-duration: 120ms;
   }
 }
 
@@ -1676,22 +1732,25 @@ body {
   box-shadow: var(--gf-glass-inner);
 }
 
-.command-palette-trigger-btn:hover,
-.theme-toggle-header-btn:hover,
-.gf-custom-select-trigger:hover {
-  border-color: var(--gf-glass-border);
-  background: var(--gf-glass-control);
-}
+@media (hover: hover) and (pointer: fine) {
+  .command-palette-trigger-btn:hover,
+  .theme-toggle-header-btn:hover,
+  .gf-custom-select-trigger:hover {
+    border-color: var(--gf-glass-border);
+    background: var(--gf-glass-control);
+  }
 
-.sidebar-nav-item:hover {
-  background: var(--gf-glass-control);
+  .sidebar-nav-item:hover {
+    background: var(--gf-glass-control);
+  }
 }
 
 .sidebar-nav-item[aria-selected='true'] {
+  color: var(--gf-primary-text);
   background: linear-gradient(
     140deg,
-    rgba(var(--gf-primary-rgb), 0.19),
-    rgba(var(--gf-surface-rgb), 0.18)
+    rgba(var(--gf-primary-rgb), 0.14),
+    rgba(var(--gf-surface-rgb), 0.52)
   );
   border-color: rgba(var(--gf-primary-rgb), 0.28);
   box-shadow: var(--gf-glass-inner);
@@ -1772,7 +1831,6 @@ body {
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .liquid-glass,
   .settings-section,
-  .health-pill-card,
   .modal-content,
   .command-palette,
   .gf-custom-select-panel,
@@ -1780,6 +1838,12 @@ body {
     background: var(--gf-glass-panel);
     -webkit-backdrop-filter: blur(var(--gf-glass-blur)) saturate(var(--gf-glass-saturate));
     backdrop-filter: blur(var(--gf-glass-blur)) saturate(var(--gf-glass-saturate));
+  }
+
+  .health-pill-card {
+    background: var(--gf-glass-control);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .command-palette-trigger-btn,
@@ -1854,9 +1918,24 @@ body {
 
 @media (forced-colors: active) {
   .sidebar-nav-item.active,
-  .toggle input:checked + .toggle-slider,
+  .toggle[aria-checked='true']::before,
   .command-palette-item-active {
     outline: 2px solid Highlight;
+  }
+
+  .toggle::before {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+
+  .toggle-slider {
+    background: ButtonText;
+    border: 1px solid ButtonBorder;
+  }
+
+  .toggle[aria-checked='true'] .toggle-slider {
+    background: Highlight;
+    border-color: HighlightText;
   }
 
   .options-app *:focus-visible {

@@ -1,0 +1,65 @@
+{
+  "unit": "src/services/extraction/explicitCode.ts",
+  "files": 1,
+  "fingerprint": "789d75c527e8e34f",
+  "file_sha256": {
+    "src/services/extraction/explicitCode.ts": "e6ab19ba4f81a1ead799166aa35d7790fb64f2917e98d529f74816e4b89fa7f7"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 810,
+  "cases_hash": "65791eb091d5f843",
+  "coverage": {
+    "lines": 61,
+    "reached": 61,
+    "files": [
+      {
+        "file": "src/services/extraction/explicitCode.ts",
+        "lines": 61,
+        "reached": 61,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 810,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/services/extraction/explicitCode.ts"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v24.16.0",
+    "v8": "13.6.233.17-node.49",
+    "icu": "78.3",
+    "unicode": "17.0",
+    "tz": "2026b",
+    "cldr": "48.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/explicitcode-rs",
+      "--inputs",
+      "rust/explicitcode-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

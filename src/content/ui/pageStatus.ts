@@ -6,14 +6,18 @@ const STYLES = `
   ${generateHostThemeStyles()}
   :host {
     all: initial;
-    position: fixed;
-    top: 16px;
-    right: 16px;
+    position: fixed !important;
+    top: 16px !important;
+    right: 16px !important;
+    left: auto !important;
+    bottom: auto !important;
     max-width: min(360px, calc(100vw - 32px));
-    z-index: 2147483646;
+    z-index: 2147483647 !important;
     isolation: isolate;
     pointer-events: none;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px !important;
+    direction: ltr !important;
   }
   *, *::before, *::after { box-sizing: border-box; }
   .status-banner {
@@ -24,7 +28,7 @@ const STYLES = `
     padding: 6px 6px 6px 14px;
     color: var(--gf-ink);
     background: var(--gf-glass-solid);
-    border: 1px solid var(--gf-glass-stroke);
+    border: 1px solid var(--gf-glass-rim, var(--gf-glass-stroke));
     border-radius: 999px;
     box-shadow: var(--gf-glass-elevated-shadow), var(--gf-glass-inner);
     opacity: 0;
@@ -52,7 +56,7 @@ const STYLES = `
   }
   .status-banner.loading .spinner { display: block; }
   .status-banner.loading .status-icon { display: none; }
-  .status-text { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; font-weight: 550; }
+  .status-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; font-size: 13px; line-height: 1.45; font-weight: 550; }
   .close-btn {
     display: grid;
     place-items: center;
@@ -65,10 +69,13 @@ const STYLES = `
     background: transparent;
     color: var(--gf-ink-soft);
     cursor: pointer;
+    touch-action: manipulation;
     transition: background-color 120ms ease, color 120ms ease;
   }
-  .close-btn:hover { background: var(--gf-glass-control); color: var(--gf-ink); }
-  .close-btn:focus-visible { outline: 2px solid var(--gf-primary); outline-offset: -2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .close-btn:hover { background: var(--gf-glass-control); color: var(--gf-ink); }
+  }
+  .close-btn:focus-visible { outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary)); outline-offset: -2px; }
   .close-btn svg { width: 16px; height: 16px; }
   .live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes gf-status-spin { to { transform: rotate(360deg); } }
@@ -76,7 +83,7 @@ const STYLES = `
     .status-banner { background: var(--gf-glass-elevated); -webkit-backdrop-filter: blur(24px) saturate(135%); backdrop-filter: blur(24px) saturate(135%); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .status-banner { transition: none; transform: none; }
+    .status-banner { transition-property: opacity, visibility; transition-duration: 120ms; transform: none; }
     .spinner { animation-duration: 1.6s; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -99,7 +106,8 @@ class PageStatusInjector {
   private unsubscribeTheme: (() => void) | null = null;
 
   init(): void {
-    if (this.container?.isConnected || !document.body) {
+    const mountRoot = document.documentElement ?? document.body;
+    if (this.container?.isConnected || !mountRoot) {
       return;
     }
     try {
@@ -175,7 +183,7 @@ class PageStatusInjector {
       shadow.appendChild(style);
     }
     shadow.append(this.banner, this.liveRegion);
-    document.body.appendChild(this.container);
+    (document.documentElement ?? document.body)?.appendChild(this.container);
     this.unsubscribeTheme = initTheme(this.container);
     document.addEventListener('visibilitychange', this.syncHideTimer);
     document.addEventListener('keydown', this.onKeyDown);
@@ -227,6 +235,8 @@ class PageStatusInjector {
 
   hide(): void {
     this.cancelPending();
+    this.hovered = false;
+    this.focused = false;
     this.banner?.classList.remove('visible');
     this.liveRegion?.replaceChildren();
   }

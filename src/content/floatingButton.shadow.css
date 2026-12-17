@@ -5,7 +5,14 @@
 
 :host {
   all: initial;
+  display: block;
+  box-sizing: border-box !important;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  direction: ltr !important;
+  writing-mode: horizontal-tb !important;
+  text-align: start !important;
   isolation: isolate;
 
   /* getStyles() injects the shared theme before this sheet, so the host
@@ -36,7 +43,7 @@
   width: 44px;
   height: 44px;
   border-radius: 16px;
-  border: 1px solid var(--gf-glass-stroke);
+  border: 1px solid var(--gf-glass-rim, var(--gf-glass-stroke));
   background: var(--gf-glass-solid);
   box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
   display: flex;
@@ -101,7 +108,7 @@
 }
 
 .gf-fab:focus-visible {
-  outline: 2px solid var(--fab-accent);
+  outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary));
   outline-offset: 3px;
 }
 
@@ -126,13 +133,16 @@
 }
 
 .gf-fab.gf-quiet::before {
-  inset: 3px;
+  inset: 15px;
   border-radius: 50%;
   background: var(--fab-core);
   border-color: rgba(var(--fab-accent-rgb), 0.7);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transform: scale(0.36);
-  transition: transform 150ms var(--ease-out-expo);
+  transform: none;
+  transition:
+    inset 150ms var(--ease-out-expo),
+    border-radius 150ms var(--ease-out-expo),
+    background-color 150ms var(--ease-out-expo);
 }
 
 .gf-fab.gf-quiet::after {
@@ -148,15 +158,16 @@
 .gf-fab.gf-quiet:focus-visible {
   border-radius: 16px;
   background: var(--gf-glass-solid);
-  border-color: var(--gf-glass-border);
+  border-color: var(--gf-glass-rim, var(--gf-glass-border));
   box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
 }
 
 .gf-fab.gf-quiet:focus-visible::before {
+  inset: 1px;
   border-radius: 15px;
   background: transparent;
   box-shadow: none;
-  transform: scale(1);
+  transform: none;
   transition: none;
 }
 
@@ -232,7 +243,7 @@
 .gf-menu,
 .gf-tooltip {
   background: var(--gf-glass-solid);
-  border: 1px solid var(--gf-glass-stroke);
+  border: 1px solid var(--gf-glass-rim, var(--gf-glass-stroke));
   border-radius: 16px;
   box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
 }
@@ -272,9 +283,13 @@
   right: 0;
   width: 236px;
   max-width: calc(100vw - 24px);
+  max-height: min(420px, calc(100vh - 24px));
   padding: 6px;
   z-index: 999;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px) scale(0.985);
@@ -285,9 +300,14 @@
     transform 180ms var(--ease-out-expo);
 }
 
+.gf-menu[data-placement-y='top'] {
+  transform: translateY(4px) scale(0.985);
+}
+
 .gf-menu-open {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translateY(0) scale(1);
 }
 
@@ -316,10 +336,10 @@
 }
 
 .gf-menu-item:focus-visible {
-  outline: 2px solid var(--gf-primary);
+  outline: 2px solid var(--gf-focus-ring-color, var(--gf-primary));
   outline-offset: -2px;
   background: var(--gf-primary-soft);
-  border-color: var(--gf-glass-stroke);
+  border-color: var(--gf-glass-rim, var(--gf-glass-stroke));
 }
 
 .gf-menu-item:active:not(:focus-visible) {
@@ -351,7 +371,7 @@
 }
 
 .gf-menu-shortcut {
-  font: 600 10.5px/1 var(--gf-font-mono, monospace);
+  font: 600 11px/1 var(--gf-font-mono, monospace);
   color: var(--text-tertiary);
   display: inline-flex;
   align-items: center;
@@ -391,13 +411,13 @@
   text-align: center;
 }
 .gf-menu-item-danger {
-  color: var(--gf-danger);
+  color: var(--gf-danger-text, var(--gf-coral-text));
 }
 
 @media (hover: hover) and (pointer: fine) {
   .gf-fab:not(.gf-quiet):hover {
     background: var(--gf-glass-control-hover, var(--gf-glass-control));
-    border-color: var(--gf-glass-border);
+    border-color: var(--gf-glass-rim, var(--gf-glass-border));
   }
 
   .gf-fab:not(.gf-quiet):hover::after {
@@ -407,15 +427,16 @@
   .gf-fab.gf-quiet:hover {
     border-radius: 16px;
     background: var(--gf-glass-solid);
-    border-color: var(--gf-glass-border);
+    border-color: var(--gf-glass-rim, var(--gf-glass-border));
     box-shadow: var(--gf-glass-shadow), var(--gf-glass-inner);
   }
 
   .gf-fab.gf-quiet:hover::before {
+    inset: 1px;
     border-radius: 15px;
     background: transparent;
     box-shadow: none;
-    transform: scale(1);
+    transform: none;
   }
 
   .gf-fab.gf-quiet:hover svg,
@@ -424,7 +445,7 @@
   }
   .gf-menu-item:hover {
     background: var(--gf-primary-soft);
-    border-color: var(--gf-glass-stroke);
+    border-color: var(--gf-glass-rim, var(--gf-glass-stroke));
   }
   .gf-menu-item:hover .gf-menu-icon {
     background: rgba(var(--gf-primary-rgb), 0.12);
@@ -486,11 +507,17 @@
   .gf-menu-item,
   .gf-tooltip {
     animation: none !important;
-    transition: none !important;
+    transition-property: opacity, visibility, background-color, border-color, color !important;
+    transition-duration: 120ms !important;
   }
 
+  .gf-menu,
+  .gf-fab::before,
   .gf-fab:not(.gf-quiet):active::before {
-    transform: none;
+    transform: none !important;
+  }
+  .gf-tooltip {
+    transform: translateX(calc(-50% + var(--gf-tooltip-shift, 0px))) !important;
   }
   .gf-fab .gf-loading-spinner {
     animation: gfSpin 1.6s linear infinite !important;

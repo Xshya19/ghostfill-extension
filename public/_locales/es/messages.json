@@ -11,7 +11,7 @@
     "message": "Correo"
   },
   "syncingIdentity": {
-    "message": "Sincronizando identidad..."
+    "message": "Sincronizando identidad…"
   },
   "noEmailAddressYet": {
     "message": "Aún no hay dirección de correo"
@@ -20,7 +20,7 @@
     "message": "Contraseña"
   },
   "generatingPassword": {
-    "message": "Generando..."
+    "message": "Generando…"
   },
   "passwordNotGenerated": {
     "message": "Genera una cuando la necesites"
@@ -56,7 +56,7 @@
     "message": "Error al copiar"
   },
   "expiredLabel": {
-    "message": "Expirado"
+    "message": "Caducado"
   },
   "recentMessages": {
     "message": "Bandeja de entrada"
@@ -65,10 +65,10 @@
     "message": "Ver todo"
   },
   "scanning": {
-    "message": "Escaneando..."
+    "message": "Escaneando…"
   },
   "listening": {
-    "message": "Escuchando mensajes..."
+    "message": "Escuchando mensajes…"
   },
   "activeIdentity": {
     "message": "Identidad activa"
@@ -327,7 +327,7 @@
   "loadingProviderHealth": { "message": "Comprobando el estado del proveedor…" },
   "loadingStorageInfo": { "message": "Cargando información del almacenamiento…" },
   "inboxNewBadge": { "message": "Nuevo" },
-  "inboxViewAll": { "message": "Ver todos" },
+  "inboxViewAll": { "message": "Ver todo" },
   "inboxCaughtUpTitle": { "message": "Todo al día" },
   "inboxWaitingTitle": { "message": "Esperando un correo" },
   "inboxRecentDescription": { "message": "Los correos recientes aparecerán aquí." },
@@ -468,7 +468,7 @@
   "generateNewSecurePassword": { "message": "Generar nueva contraseña segura" },
   "expiresIn": { "message": "Caduca en $1" },
   "websiteDomain": { "message": "Dominio del sitio web" },
-  "copiedExclamation": { "message": "¡Copiado!" },
+  "copiedExclamation": { "message": "Copiado" },
   "combinedDotPlus": { "message": "Combinación punto + más" },
   "enterDomainAbove": { "message": "Introduce un dominio arriba" },
   "aliasWillAppear": { "message": "Tu alias aparecerá aquí al instante" },
@@ -476,7 +476,7 @@
   "toCopySuffix": { "message": " para copiar." },
   "enterDomainFirst": { "message": "Introduce un dominio primero" },
   "aliasCopied": { "message": "Alias copiado" },
-  "failedToFetch": { "message": "No se pudo cargar" },
+  "failedToFetch": { "message": "No se pudo cargar la bandeja" },
   "networkError": { "message": "Error de red" },
   "failedToLoadMessage": { "message": "No se pudo cargar el mensaje" },
   "signInFailed": { "message": "No se pudo iniciar sesión" },
@@ -498,9 +498,9 @@
   "noWebLink": { "message": "Este mensaje no tiene un enlace web que abrir." },
   "couldNotLoadMessage": { "message": "No se pudo cargar el mensaje" },
   "noActiveEmailAccount": { "message": "No hay una cuenta de correo activa" },
-  "tempMailActive": { "message": "Temp Mail activo: $1" },
+  "tempMailActive": { "message": "Correo temporal activo: $1" },
   "tempMailTabActive": {
-    "message": "Pestaña Temp Mail activa — genera una dirección temporal para rellenar"
+    "message": "Pestaña Correo temporal activa — genera una dirección temporal para rellenar"
   },
   "gmailActive": { "message": "Gmail activo: $1" },
   "gmailActiveConnect": { "message": "Gmail activo — conecta tu cuenta" },
@@ -745,8 +745,32 @@
   "codeLabel": { "message": "Código" },
   "closeSearch": { "message": "Cerrar la búsqueda" },
   "serviceWorkerNoSettings": { "message": "El service worker no devolvió ajustes" },
-  "driftzNotePart1": { "message": "Driftz usa " },
+  "emailContentCopied": { "message": "Contenido del correo copiado" },
+  "couldNotOpenActivationLink": { "message": "No se pudo abrir el enlace de activación." },
+  "closeMessage": { "message": "Cerrar mensaje" },
+  "loadingMessageEllipsis": { "message": "Cargando mensaje…" },
+  "openVerificationLinkOnHost": { "message": "Abrir enlace de verificación en $1" },
+  "emailContentTitle": { "message": "Contenido del correo" },
+  "noContentAvailable": { "message": "No hay contenido disponible." },
+  "showLess": { "message": "Mostrar menos" },
+  "showFullMessageChars": { "message": "Mostrar mensaje completo ($1 caracteres)" },
+  "remoteImagesBlockedPrivacy": { "message": "Imágenes remotas bloqueadas por privacidad" },
+  "emailFormat": { "message": "Formato del correo" },
+  "viewFormattedEmail": { "message": "Ver correo con formato" },
+  "formattedLabel": { "message": "Con formato" },
+  "viewPlainText": { "message": "Ver texto sin formato" },
+  "textLabel": { "message": "Texto" },
+  "messageCopied": { "message": "Mensaje copiado" },
+  "copyMessageText": { "message": "Copiar texto del mensaje" },
+  "copyMessage": { "message": "Copiar mensaje" },
+  "codeCopiedShort": { "message": "Código copiado" },
+  "copyCodeValue": { "message": "Copiar $1" },
+  "driftzNotePart1": { "message": "Driftz usa" },
   "driftzNotePart2": {
     "message": "de forma predeterminada. GhostFill comprueba el dominio devuelto y reintenta cuando es necesario. La aceptación del sitio puede variar."
-  }
+  },
+  "autoConfirmLinksRiskNote": {
+    "message": "Nota de seguridad: Abre automáticamente los enlaces detectados en correos en una pestaña en segundo plano sin clic adicional. Desactívalo para revisar primero el destino del enlace."
+  },
+  "gmailClientIdUnsaved": { "message": "Cambios sin guardar" }
 }

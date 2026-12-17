@@ -72,93 +72,107 @@ export interface AppState {
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       view: 'hub',
-      setView: (view) => set({ view }),
+      setView: (view) => set((state) => (state.view === view ? state : { view })),
       emailAccount: null,
-      setEmailAccount: (emailAccount) => set({ emailAccount }),
+      setEmailAccount: (emailAccount) =>
+        set((state) => (state.emailAccount === emailAccount ? state : { emailAccount })),
       loading: false,
-      setLoading: (loading) => set({ loading }),
+      setLoading: (loading) => set((state) => (state.loading === loading ? state : { loading })),
       toast: null,
-      setToast: (toast) => set({ toast }),
+      setToast: (toast) => set((state) => (state.toast === toast ? state : { toast })),
       isFirstTime: false,
-      setIsFirstTime: (isFirstTime) => set({ isFirstTime }),
+      setIsFirstTime: (isFirstTime) =>
+        set((state) => (state.isFirstTime === isFirstTime ? state : { isFirstTime })),
 
       // Gmail Alias initial states
       gmailBase: null,
-      setGmailBase: (gmailBase) => set({ gmailBase }),
+      setGmailBase: (gmailBase) =>
+        set((state) => (state.gmailBase === gmailBase ? state : { gmailBase })),
       aliasHistory: [],
-      setAliasHistory: (aliasHistory) => set({ aliasHistory }),
-      addAliasToHistory: (item) =>
-        set((state) => {
-          if (
-            state.aliasHistory.some((h) => h.alias === item.alias && h.website === item.website)
-          ) {
-            return state;
-          }
-          const MAX_HISTORY = 500;
-          const updated = [item, ...state.aliasHistory].slice(0, MAX_HISTORY);
-          void storageService.set('aliasHistory', updated);
-          return { aliasHistory: updated };
-        }),
+      setAliasHistory: (aliasHistory) =>
+        set((state) => (state.aliasHistory === aliasHistory ? state : { aliasHistory })),
+      addAliasToHistory: (item) => {
+        const current = get().aliasHistory;
+        if (current.some((h) => h.alias === item.alias && h.website === item.website)) {
+          return;
+        }
+        const MAX_HISTORY = 500;
+        const updated = [item, ...current].slice(0, MAX_HISTORY);
+        set({ aliasHistory: updated });
+        void storageService.set('aliasHistory', updated);
+      },
       clearAliasHistory: () => {
         set({ aliasHistory: [] });
         void storageService.set('aliasHistory', []);
       },
       gmailAliasType: 'combined',
       setGmailAliasType: () =>
-        set(() => {
-          void storageService.set('gmailAliasType', 'combined');
-          return { gmailAliasType: 'combined' };
-        }),
+        set((state) =>
+          state.gmailAliasType === 'combined' ? state : { gmailAliasType: 'combined' }
+        ),
       preferredEmailType: 'disposable',
-      setPreferredEmailType: (preferredEmailType) => {
-        // Write to chrome.storage immediately so service-worker GET_IDENTITY
-        // sees Provider/Temp Mail preference before the next fill.
-        void storageService.setImmediate('preferredEmailType', preferredEmailType);
-        set({ preferredEmailType });
-      },
+      setPreferredEmailType: (preferredEmailType) =>
+        set((state) =>
+          state.preferredEmailType === preferredEmailType ? state : { preferredEmailType }
+        ),
 
       // Selected Real Provider
       selectedRealProvider: 'gmail',
-      setSelectedRealProvider: (selectedRealProvider) => {
-        void storageService.setImmediate('selectedRealProvider', selectedRealProvider);
-        set({ selectedRealProvider });
-      },
+      setSelectedRealProvider: (selectedRealProvider) =>
+        set((state) =>
+          state.selectedRealProvider === selectedRealProvider ? state : { selectedRealProvider }
+        ),
 
       // Gmail OAuth2 initial states
       gmailConnected: false,
-      setGmailConnected: (gmailConnected) => set({ gmailConnected }),
+      setGmailConnected: (gmailConnected) =>
+        set((state) => (state.gmailConnected === gmailConnected ? state : { gmailConnected })),
       gmailProfile: null,
-      setGmailProfile: (gmailProfile) => set({ gmailProfile }),
+      setGmailProfile: (gmailProfile) =>
+        set((state) => (state.gmailProfile === gmailProfile ? state : { gmailProfile })),
       gmailInbox: [],
-      setGmailInbox: (gmailInbox) => set({ gmailInbox }),
+      setGmailInbox: (gmailInbox) =>
+        set((state) => (state.gmailInbox === gmailInbox ? state : { gmailInbox })),
       gmailInboxLoading: false,
-      setGmailInboxLoading: (gmailInboxLoading) => set({ gmailInboxLoading }),
+      setGmailInboxLoading: (gmailInboxLoading) =>
+        set((state) =>
+          state.gmailInboxLoading === gmailInboxLoading ? state : { gmailInboxLoading }
+        ),
       gmailInboxError: null,
-      setGmailInboxError: (gmailInboxError) => set({ gmailInboxError }),
+      setGmailInboxError: (gmailInboxError) =>
+        set((state) => (state.gmailInboxError === gmailInboxError ? state : { gmailInboxError })),
       gmailIsManual: false,
       setGmailIsManual: (gmailIsManual) =>
-        set(() => {
-          void storageService.setImmediate('gmailIsManual', gmailIsManual);
-          return { gmailIsManual };
-        }),
+        set((state) => (state.gmailIsManual === gmailIsManual ? state : { gmailIsManual })),
 
       // Zoho Mail initial states
       zohoConnected: false,
-      setZohoConnected: (zohoConnected) => set({ zohoConnected }),
+      setZohoConnected: (zohoConnected) =>
+        set((state) => (state.zohoConnected === zohoConnected ? state : { zohoConnected })),
       zohoProfile: null,
-      setZohoProfile: (zohoProfile) => set({ zohoProfile }),
+      setZohoProfile: (zohoProfile) =>
+        set((state) => (state.zohoProfile === zohoProfile ? state : { zohoProfile })),
 
       // Microsoft Outlook initial states
       microsoftConnected: false,
-      setMicrosoftConnected: (microsoftConnected) => set({ microsoftConnected }),
+      setMicrosoftConnected: (microsoftConnected) =>
+        set((state) =>
+          state.microsoftConnected === microsoftConnected ? state : { microsoftConnected }
+        ),
       microsoftProfile: null,
-      setMicrosoftProfile: (microsoftProfile) => set({ microsoftProfile }),
+      setMicrosoftProfile: (microsoftProfile) =>
+        set((state) =>
+          state.microsoftProfile === microsoftProfile ? state : { microsoftProfile }
+        ),
 
       // Current tab hostname
       currentTabHostname: null,
-      setCurrentTabHostname: (currentTabHostname) => set({ currentTabHostname }),
+      setCurrentTabHostname: (currentTabHostname) =>
+        set((state) =>
+          state.currentTabHostname === currentTabHostname ? state : { currentTabHostname }
+        ),
     }),
     {
       name: 'ghostfill-popup-state',
